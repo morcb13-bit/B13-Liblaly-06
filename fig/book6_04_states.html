@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>面・辺・点とほどける水素</title>
+<style>
+  :root{--bg:#f1eee7;--ink:#2b2b2b;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans",sans-serif;}
+  .wrap{max-width:640px;margin:0 auto;padding:12px;}
+  h1{font-size:18px;margin:4px 0 8px;}
+  canvas{width:100%;height:auto;display:block;background:#fbfaf6;border:1px solid #d8d3c6;border-radius:6px;}
+  .bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+  button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #b9b2a2;border-radius:5px;background:#fff;cursor:pointer;}
+  button.on{background:#2b2b2b;color:#fff;border-color:#2b2b2b;}
+  .read{font-size:15px;margin:6px 0;}
+  p{font-size:14px;line-height:1.75;margin:6px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>面・辺・点とほどける水素</h1>
+  <canvas id="cv" width="640" height="520"></canvas>
+  <div class="bar">
+    <button data-s="0">固体（面）</button>
+    <button data-s="1">液体（辺）</button>
+    <button data-s="2">気体（点）</button>
+    <button id="bPlay" class="on">順に動かす</button>
+    <button id="bRot" class="on">回す</button>
+  </div>
+  <div class="read" id="rd"></div>
+  <p>赤は酸素の 2 段のギャスケット、青は二つの水素の 1 段のギャスケットです。金は、立方体の外へはみ出した水素が嵌る一辺 1 の小さな立方体です。太線は酸素が嵌る立方体、細線はそれを 8 つに割った一辺 2 の小さな立方体です。紫は、水素と酸素が分け合う頂点です。</p>
+  <p>固体では、水素は面で付き（分け合う頂点 3）、立方体の空いた小立方体にちょうど収まります。液体では辺（頂点 2）、気体では点（頂点 1）だけで付きます。辺や点で付く置き場は、どれも小立方体にちょうどは収まらず、隣の小立方体に入るか、境目にまたがります。辺の 42 はすべて、点の 94 のうち 88 は立方体の外へはみ出します。はみ出した部分は一辺 1 の小さな立方体にスッポリ嵌まり、同じ水分子でも、占める一辺 1 の立方体は固体の 64 から、この例では液体 70、気体 72 と増えます。</p>
+</div>
+<script>
+(function(){
+  const cv=document.getElementById('cv'), g=cv.getContext('2d'), W=cv.width, H=cv.height;
+  const O=[[0,0,0],[4,4,0],[4,0,4],[0,4,4]];
+  const HS=[[[[2,0,2],[0,2,2],[0,0,4],[2,2,4]],[[2,2,0],[0,4,0],[0,2,2],[2,4,2]]],[[[0,0,0],[-2,2,0],[-2,0,2],[0,2,2]],[[1,1,2],[-1,3,2],[-1,1,4],[1,3,4]]],[[[-2,-2,0],[0,0,0],[0,-2,2],[-2,0,2]],[[-2,0,-2],[0,2,-2],[0,0,0],[-2,2,0]]]];
+  const GOLD=[[],[[-2,0,1],[-2,1,0],[-1,0,0],[-1,1,1],[-1,1,3],[-1,2,2]],[[-2,-2,0],[-2,-1,1],[-2,0,-2],[-2,1,-1],[-1,-2,1],[-1,-1,0],[-1,0,-1],[-1,1,-2]]];
+  const VOL=[64,70,72];
+  const names=['固体：二つの水素が面で付く（分け合う頂点 3）。立方体の中に収まる','液体：二つの水素が辺で付く（分け合う頂点 2）。立方体の外へはみ出す','気体：二つの水素が点で付く（分け合う頂点 1）。もっとはみ出す'];
+  let st=0, play=true, rot=true, ang=0.6, t=0; const tilt=0.45;
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+  function cells(T,d){ if(d===0) return [T]; let o=[]; for(let i=0;i<4;i++) o=o.concat(cells([0,1,2,3].map(j=>mid(T[i],T[j])),d-1)); return o; }
+  const key=p=>p.join(',');
+  const Opts=new Set(); cells(O,2).forEach(c=>c.forEach(p=>Opts.add(key(p))));
+  function P(p){
+    const x=p[0]-1.5,y=p[1]-1.5,z=p[2]-1.5;
+    const ca=Math.cos(ang),sa=Math.sin(ang);
+    const X=x*ca-y*sa, Y=x*sa+y*ca;
+    const ct=Math.cos(tilt),s2=Math.sin(tilt);
+    const Y2=Y*ct-z*s2, Z2=Y*s2+z*ct;
+    const s=48; return [W/2+X*s, H/2-Z2*s, Y2];
+  }
+  function line(a,b,col,w){ const A=P(a),B=P(b); g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.moveTo(A[0],A[1]); g.lineTo(B[0],B[1]); g.stroke(); }
+  function box(o,s,col,w){ const C=[]; for(const i of[0,s])for(const j of[0,s])for(const k of[0,s]) C.push([o[0]+i,o[1]+j,o[2]+k]);
+    for(let a=0;a<8;a++)for(let b=a+1;b<8;b++){ let d=0; for(let x=0;x<3;x++) if(C[a][x]!==C[b][x]) d++; if(d===1) line(C[a],C[b],col,w); } }
+  function draw(){
+    g.clearRect(0,0,W,H);
+    for(const a of[0,2])for(const b of[0,2])for(const c of[0,2]) box([a,b,c],2,'#ddd6c8',1);
+    box([0,0,0],4,'#2b2b2b',2);
+    GOLD[st].forEach(u=>box(u,1,'#c9962b',1.6));
+    const faces=[];
+    [[O,2,'#d9473b',0.14],[HS[st][0],1,'#3a86ff',0.35],[HS[st][1],1,'#3a86ff',0.35]].forEach(([T,d,col,al])=>cells(T,d).forEach(cl=>[[0,1,2],[0,1,3],[0,2,3],[1,2,3]].forEach(f=>{ const q=f.map(i=>P(cl[i])); faces.push({q,d:(q[0][2]+q[1][2]+q[2][2])/3,col,al}); })));
+    faces.sort((a,b)=>b.d-a.d).forEach(f=>{ g.beginPath(); g.moveTo(f.q[0][0],f.q[0][1]); g.lineTo(f.q[1][0],f.q[1][1]); g.lineTo(f.q[2][0],f.q[2][1]); g.closePath(); g.globalAlpha=f.al; g.fillStyle=f.col; g.fill(); g.globalAlpha=0.6; g.strokeStyle=f.col; g.lineWidth=0.8; g.stroke(); g.globalAlpha=1; });
+    HS[st].flat().forEach(v=>{ if(Opts.has(key(v))){ const q=P(v); g.fillStyle='#8338ec'; g.beginPath(); g.arc(q[0],q[1],8,0,Math.PI*2); g.fill(); g.strokeStyle='#fff'; g.lineWidth=2; g.stroke(); } });
+    document.getElementById('rd').textContent=names[st]+'。占める一辺 1 の立方体 '+VOL[st]+'（はみ出し '+GOLD[st].length+'）';
+    document.querySelectorAll('button[data-s]').forEach(b=>b.classList.toggle('on',+b.dataset.s===st));
+  }
+  function loop(){ t++; if(rot) ang+=0.004; if(play && t%200===0) st=(st+1)%3; draw(); requestAnimationFrame(loop); }
+  document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=()=>{ st=+b.dataset.s; play=false; document.getElementById('bPlay').classList.remove('on'); });
+  document.getElementById('bPlay').onclick=function(){ play=!play; this.classList.toggle('on',play); };
+  document.getElementById('bRot').onclick=function(){ rot=!rot; this.classList.toggle('on',rot); };
+  loop();
+})();
+</script>
+</body>
+</html>
