@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同じ枠で描き分ける三つの結合</title>
+<style>
+  :root{--bg:#f1eee7;--ink:#2b2b2b;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans",sans-serif;}
+  .wrap{max-width:640px;margin:0 auto;padding:12px;}
+  h1{font-size:18px;margin:4px 0 8px;}
+  canvas{width:100%;height:auto;display:block;background:#fbfaf6;border:1px solid #d8d3c6;border-radius:6px;}
+  .bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+  button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #b9b2a2;border-radius:5px;background:#fff;cursor:pointer;}
+  button.on{background:#2b2b2b;color:#fff;border-color:#2b2b2b;}
+  .read{font-size:14px;margin:6px 0;}
+  p{font-size:14px;line-height:1.75;margin:6px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>同じ枠で描き分ける三つの結合</h1>
+  <canvas id="cv" width="640" height="500"></canvas>
+  <div class="bar">
+    <button data-m="ion" class="on">イオン（NaCl）</button>
+    <button data-m="cov">共有（Cl₂）</button>
+    <button data-m="met">金属（Na）</button>
+    <button id="bRot" class="on">回す</button>
+  </div>
+  <div class="read" id="rd"></div>
+  <p>立方体の枠の角 8 つを席とします。座標の和が偶数の角 4 つは正四面体 A の頂点で、枠の中のギャスケットの頂点です。奇数の角 4 つは鏡像 B の頂点で、立方体の空いた角です。電子は A の席から埋まり、続いて B の席に入ります。塗りつぶした丸が電子のいる席（色はどの原子の電子か）、白い丸が空いた席です。</p>
+  <p>イオン結合では、二つの枠は頂点 1 つで接するだけです。Na の電子 1 個はその頂点に乗っていて、そこは Cl の空いた席なので、電子は Cl へ移り切ります。共有結合では、二つ目の枠を A と B を入れ替えた鏡にして置きます。二つの枠は辺 1 本（席 2 つ）を分け合い、それぞれの空いた席（太い縁）に相手の電子が入ります。席 14 に電子 14 が入って、どちらの枠から数えても 8 になります。金属結合では、8 つの枠が面でつながり、席 27 に電子 8 しかないので、電子は空いた席を渡り歩きます。</p>
+</div>
+<script>
+(function(){
+  const cv=document.getElementById('cv'), g=cv.getContext('2d'), W=cv.width, H=cv.height;
+  let mode='ion', rot=true, ang=0.6, t=0; const tilt=0.45;
+  const C=o=>{const r=[];for(const i of[0,1])for(const j of[0,1])for(const k of[0,1])r.push([o[0]+i,o[1]+j,o[2]+k]);return r;};
+  const isA=(p,o)=>((p[0]-o[0])+(p[1]-o[1])+(p[2]-o[2]))%2===0;
+  const E=o=>{const c=C(o),r=[];for(let a=0;a<8;a++)for(let b=a+1;b<8;b++){let d=0;for(let x=0;x<3;x++)if(c[a][x]!==c[b][x])d++;if(d===1)r.push([c[a],c[b]]);}return r;};
+  const key=p=>p.join(',');
+  const frames=[];for(const i of[0,1])for(const j of[0,1])for(const k of[0,1])frames.push([i,j,k]);
+  const all=[];{const s=new Set();frames.forEach(f=>C(f).forEach(p=>{if(!s.has(key(p))){s.add(key(p));all.push(p);}}));}
+  let seed=13; const rnd=()=>{seed=(seed*16807)%2147483647;return seed;};
+  let met=[]; function resetMet(){ const idx=[...all.keys()]; for(let i=idx.length-1;i>0;i--){const j=rnd()%(i+1);[idx[i],idx[j]]=[idx[j],idx[i]];} met=idx.slice(0,8).map(i=>all[i].slice()); }
+  resetMet();
+  function P(p){
+    const x=p[0]-1,y=p[1]-1,z=p[2]-1;
+    const ca=Math.cos(ang),sa=Math.sin(ang);
+    const X=x*ca-y*sa, Y=x*sa+y*ca;
+    const ct=Math.cos(tilt),st=Math.sin(tilt);
+    const Y2=Y*ct-z*st, Z2=Y*st+z*ct;
+    const s=125; return [W/2+X*s, H/2-Z2*s, Y2];
+  }
+  function line(a,b,col,w){ const A=P(a),B=P(b); g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.moveTo(A[0],A[1]); g.lineTo(B[0],B[1]); g.stroke(); }
+  function dots(list){ list.sort((a,b)=>P(b.p)[2]-P(a.p)[2]).forEach(d=>{ const q=P(d.p); g.fillStyle=d.fill; g.beginPath(); g.arc(q[0],q[1],d.r||8,0,Math.PI*2); g.fill(); g.strokeStyle=d.edge||'#333'; g.lineWidth=d.r>=11?3.5:1.3; g.stroke(); }); }
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+  function tetra(o,col,mirror){ const T=C(o).filter(p=>isA(p,o)!==!!mirror);
+    const cells=[0,1,2,3].map(i=>[0,1,2,3].map(j=>mid(T[i],T[j])));   // 1 段のギャスケット
+    cells.forEach(c=>{ [[0,1,2],[0,1,3],[0,2,3],[1,2,3]].forEach(f=>{ const q=f.map(i=>P(c[i])); g.beginPath(); g.moveTo(q[0][0],q[0][1]); g.lineTo(q[1][0],q[1][1]); g.lineTo(q[2][0],q[2][1]); g.closePath(); g.globalAlpha=0.16; g.fillStyle=col; g.fill(); g.globalAlpha=0.7; g.strokeStyle=col; g.lineWidth=1; g.stroke(); g.globalAlpha=1; }); }); }
+  function draw(){
+    g.clearRect(0,0,W,H);
+    frames.forEach(f=>E(f).forEach(e=>line(e[0],e[1],'#ddd6c8',1)));
+    const d=[]; let msg='';
+    if(mode==='ion'){
+      const oc=[0,0,0], on=[1,1,1]; tetra(oc,'#3a86ff'); tetra(on,'#d9473b');
+      E(oc).forEach(e=>line(e[0],e[1],'#3a86ff',2)); E(on).forEach(e=>line(e[0],e[1],'#d9473b',2));
+      C(oc).forEach(p=>{ if(key(p)!=='1,1,1') d.push({p,fill:'#3a86ff'}); });
+      C(on).forEach(p=>{ if(key(p)!=='1,1,1') d.push({p,fill:'#ffffff',edge:'#d9473b'}); });  // Na の残りの席は空
+      const pulse=9+4*Math.abs(Math.sin(t*0.05)); d.push({p:[1,1,1],fill:'#d9473b',edge:'#3a86ff',r:pulse});
+      msg='頂点 1 つで接する。Na の電子 1 個が接する頂点（Cl の空いた席）へ移り切る：Na 1→0、Cl 7→8';
+    } else if(mode==='cov'){
+      const o1=[0,0,0], o2=[1,1,0]; tetra(o1,'#3a86ff',false); tetra(o2,'#2ec4b6',true);   // 二つ目は鏡
+      E(o1).forEach(e=>line(e[0],e[1],'#3a86ff',2)); E(o2).forEach(e=>line(e[0],e[1],'#2ec4b6',2));
+      line([1,1,0],[1,1,1],'#8338ec',6);
+      const sh=new Set(['1,1,0','1,1,1']);
+      C(o1).forEach(p=>{ if(!sh.has(key(p))) d.push({p,fill:'#3a86ff'}); });
+      C(o2).forEach(p=>{ if(!sh.has(key(p))) d.push({p,fill:'#2ec4b6'}); });
+      d.push({p:[1,1,1],fill:'#2ec4b6',edge:'#3a86ff',r:12});   // Cl₁ の空いた席に Cl₂ の電子
+      d.push({p:[1,1,0],fill:'#3a86ff',edge:'#2ec4b6',r:12});   // Cl₂ の空いた席に Cl₁ の電子
+      msg='辺 1 本（席 2 つ）を分け合う。二つ目の枠は A と B を入れ替えた鏡で、互いの空いた席（太い縁）に相手の電子が入る。席 14・電子 14';
+    } else {
+      frames.forEach(f=>E(f).forEach(e=>line(e[0],e[1],'#e0b341',1.6)));
+      const occ=new Set(met.map(key));
+      all.forEach(p=>{ if(!occ.has(key(p))) d.push({p,fill:'#ffffff',edge:'#a68420',r:6}); });
+      met.forEach(p=>d.push({p,fill:'#e0b341',edge:'#7a5c0e',r:10}));
+      if(t%40===0){ // 電子を一つ、隣の空いた席へ（枠の辺に沿って一歩）
+        const i=rnd()%8, p=met[i]; const nb=[];
+        for(let x=0;x<3;x++)for(const s of[-1,1]){ const q=p.slice(); q[x]+=s; if(q[x]<0||q[x]>2) continue; if(!occ.has(key(q))) nb.push(q); }
+        if(nb.length) met[i]=nb[rnd()%nb.length];
+      }
+      msg='8 つの枠が面でつながる。席 27 に電子 8（席が 19 多い）。電子は空いた席を渡り歩く';
+    }
+    dots(d);
+    document.getElementById('rd').textContent=msg;
+  }
+  function loop(){ t++; if(rot) ang+=0.004; draw(); requestAnimationFrame(loop); }
+  document.querySelectorAll('button[data-m]').forEach(b=>b.onclick=()=>{ mode=b.dataset.m; document.querySelectorAll('button[data-m]').forEach(x=>x.classList.toggle('on',x===b)); if(mode==='met') resetMet(); });
+  document.getElementById('bRot').onclick=function(){ rot=!rot; this.classList.toggle('on',rot); };
+  loop();
+})();
+</script>
+</body>
+</html>

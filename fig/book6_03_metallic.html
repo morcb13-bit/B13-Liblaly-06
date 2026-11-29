@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>金属結合：ギャスケットの網を電子が渡り歩く</title>
+<style>
+  :root{--bg:#f1eee7;--ink:#2b2b2b;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans",sans-serif;}
+  .wrap{max-width:640px;margin:0 auto;padding:12px;}
+  h1{font-size:18px;margin:4px 0 8px;}
+  canvas{width:100%;height:auto;display:block;background:#fbfaf6;border:1px solid #d8d3c6;border-radius:6px;}
+  .bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;}
+  button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #b9b2a2;border-radius:5px;background:#fff;cursor:pointer;}
+  button.on{background:#2b2b2b;color:#fff;border-color:#2b2b2b;}
+  .read{font-size:14px;margin:6px 0;}
+  p{font-size:14px;line-height:1.75;margin:6px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>金属結合：ギャスケットの網を電子が渡り歩く</h1>
+  <canvas id="cv" width="640" height="520"></canvas>
+  <div class="bar">
+    <button data-n="1" class="on">Na（電子 1）</button>
+    <button data-n="2">Mg（電子 2）</button>
+    <button data-n="3">Al（電子 3）</button>
+    <button data-n="4">C（電子 4・ダイヤモンド）</button>
+    <button id="bRot" class="on">回す</button>
+  </div>
+  <div class="read" id="rd"></div>
+  <p>番地が全部偶数の点には正四面体 A の向き（青）、全部奇数の点には反対の向き（赤）に、1 段のギャスケットを置きます。隣どうしのギャスケットは頂点 1 つで出会い、網が結晶全体へつながります。出会う点を電子の席とすると、原子 1 個あたり席は 4 つです。</p>
+  <p>ナトリウムは電子を 1 個しか出さないので、席の 3/4 が空いています。電子（金）は、網の上で空いた席へ渡り歩きます。出す電子が増えるほど空いた席が減り、炭素（ダイヤモンド）では同じ網の席がすべて埋まって、電子は渡る先がなくなります。</p>
+  <p>この網は、ダイヤモンドの網が二つ、互いに接せずに入り組んだもので、原子の位置は体心立方です。Mg や Al を同じ網に置いているのは席の勘定を見せるための置き方で、現実の Mg は六方最密、Al は面心立方です。</p>
+</div>
+<script>
+(function(){
+  const cv=document.getElementById('cv'), g=cv.getContext('2d'), W=cv.width, H=cv.height;
+  let ne=1, rot=true, ang=0.6, t=0; const tilt=0.42;
+  const A3=[[3,3,3],[3,-3,-3],[-3,3,-3],[-3,-3,3]];
+  const mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];
+  const cells1=T=>[0,1,2,3].map(i=>[0,1,2,3].map(j=>mid(T[i],T[j])));
+  const atoms=[]; for(let i=0;i<4;i++)for(let j=0;j<4;j++)for(let k=0;k<4;k++) if(i%2===j%2&&j%2===k%2) atoms.push([i,j,k]);
+  const tets=atoms.map(n=>{ const s=n[0]%2===0?1:-1; return {s,T:A3.map(a=>[6*n[0]+s*a[0],6*n[1]+s*a[1],6*n[2]+s*a[2]])}; });
+  const tipCount=new Map(), tipPos=new Map(); const key=p=>p.join(',');
+  tets.forEach(o=>o.T.forEach(p=>{ tipCount.set(key(p),(tipCount.get(key(p))||0)+1); tipPos.set(key(p),p); }));
+  const seats=[...tipCount.keys()].filter(k=>tipCount.get(k)===2).map(k=>tipPos.get(k));
+  // 席どうしの隣：同じギャスケットの頂点どうし（辺でつながる）
+  const owners=new Map(); tets.forEach((o,ti)=>o.T.forEach(p=>{ const k=key(p); if(!owners.has(k)) owners.set(k,[]); owners.get(k).push(ti); }));
+  const nbr=seats.map(p=>{ const res=[]; owners.get(key(p)).forEach(ti=>tets[ti].T.forEach(q=>{ const kq=key(q); if(kq!==key(p) && tipCount.get(kq)===2) res.push(seats.findIndex(s=>key(s)===kq)); })); return res; });
+  let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed; };
+  let occ=[]; function reset(){ const n=Math.round(seats.length*ne/4); const idx=[...seats.keys()]; for(let i=idx.length-1;i>0;i--){ const j=rnd()%(i+1); [idx[i],idx[j]]=[idx[j],idx[i]]; } occ=idx.slice(0,n); }
+  reset();
+  function P(p){
+    const x=p[0]-9,y=p[1]-9,z=p[2]-9;
+    const ca=Math.cos(ang),sa=Math.sin(ang);
+    const X=x*ca-y*sa, Y=x*sa+y*ca;
+    const ct=Math.cos(tilt),st=Math.sin(tilt);
+    const Y2=Y*ct-z*st, Z2=Y*st+z*ct;
+    const s=12.5; return [W/2+X*s, H/2-Z2*s, Y2];
+  }
+  function draw(){
+    g.clearRect(0,0,W,H);
+    const faces=[];
+    tets.forEach(o=>cells1(o.T).forEach(cl=>[[0,1,2],[0,1,3],[0,2,3],[1,2,3]].forEach(f=>{ const q=f.map(i=>P(cl[i])); faces.push({q,d:(q[0][2]+q[1][2]+q[2][2])/3,col:o.s>0?'#3a86ff':'#d9473b'}); })));
+    faces.sort((a,b)=>b.d-a.d).forEach(f=>{ g.beginPath(); g.moveTo(f.q[0][0],f.q[0][1]); g.lineTo(f.q[1][0],f.q[1][1]); g.lineTo(f.q[2][0],f.q[2][1]); g.closePath(); g.globalAlpha=0.18; g.fillStyle=f.col; g.fill(); g.globalAlpha=0.45; g.strokeStyle=f.col; g.lineWidth=0.7; g.stroke(); g.globalAlpha=1; });
+    if(t%30===0 && ne<4){ // 電子を一つ、隣の空いた席へ
+      const set=new Set(occ); const i=rnd()%occ.length; const cand=nbr[occ[i]].filter(j=>!set.has(j));
+      if(cand.length) occ[i]=cand[rnd()%cand.length];
+    }
+    const set=new Set(occ);
+    seats.map((p,i)=>({p,i,q:P(p)})).sort((a,b)=>b.q[2]-a.q[2]).forEach(o=>{
+      const on=set.has(o.i); g.fillStyle=on?(ne===4?'#444':'#e0b341'):'#ffffff'; g.beginPath(); g.arc(o.q[0],o.q[1],on?6.5:4.5,0,Math.PI*2); g.fill(); g.strokeStyle='#333'; g.lineWidth=1; g.stroke(); });
+    const names={1:'Na',2:'Mg',3:'Al',4:'C'};
+    document.getElementById('rd').textContent=`${names[ne]}：原子 1 個あたり席 4 に電子 ${ne}（空いた席 ${4-ne}）。この図の網：原子 ${atoms.length}、出会う点（席）${seats.length}、電子 ${occ.length}`;
+  }
+  function loop(){ t++; if(rot) ang+=0.004; draw(); requestAnimationFrame(loop); }
+  document.querySelectorAll('button[data-n]').forEach(b=>b.onclick=()=>{ ne=+b.dataset.n; reset(); document.querySelectorAll('button[data-n]').forEach(x=>x.classList.toggle('on',x===b)); });
+  document.getElementById('bRot').onclick=function(){ rot=!rot; this.classList.toggle('on',rot); };
+  loop();
+})();
+</script>
+</body>
+</html>

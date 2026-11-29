@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>水の角は4次元の影</title>
+<style>
+  :root{--bg:#f1eee7;--ink:#2b2b2b;}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans JP","Hiragino Sans",sans-serif;}
+  .wrap{max-width:640px;margin:0 auto;padding:12px;}
+  h1{font-size:18px;margin:4px 0 8px;}
+  canvas{width:100%;height:auto;display:block;background:#fbfaf6;border:1px solid #d8d3c6;border-radius:6px;}
+  .bar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0;align-items:center;}
+  button{font:inherit;font-size:13px;padding:5px 10px;border:1px solid #b9b2a2;border-radius:5px;background:#fff;cursor:pointer;}
+  button.on{background:#2b2b2b;color:#fff;border-color:#2b2b2b;}
+  input[type=range]{flex:1;min-width:160px;}
+  .read{font-size:15px;margin:6px 0;font-variant-numeric:tabular-nums;}
+  .read b{font-size:18px;}
+  p{font-size:14px;line-height:1.75;margin:6px 0;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>水の角は4次元の影</h1>
+  <canvas id="cv" width="640" height="500"></canvas>
+  <div class="bar">
+    <button id="bPlay" class="on">位相を動かす</button>
+    <button id="bRot" class="on">回す</button>
+    <button data-c="40">c＝1（水）</button>
+    <button data-c="25">c＝5/8（CH₄）</button>
+    <button data-c="0">c＝0（平ら）</button>
+  </div>
+  <div class="bar"><span style="font-size:13px">位相 c</span><input type="range" id="sc" min="0" max="40" step="1" value="40"></div>
+  <div class="read" id="rd"></div>
+  <p>5つの点を、互いにどれも等しく離して並べるには4次元が要ります。中心から5つの点へ腕を引くと、どの二本の腕の角も 104.48° で、水の角の記録と誤差の中で一致します。</p>
+  <p>この4次元の並びを3次元に落としたときの影を描いています。青緑の3本が水素の席の腕で、黄と赤は残りの2つの席です（c＝1 では、この2つが影の中で一点に重なります）。位相 c は、4次元目をどの向きから落とすかを表します。c＝1 では影の角が本当の角 104.48° のまま見え、c＝5/8 では正四面体（第1章の立方体の中の角、109.47°）に、c＝0 では平らな 120° に見えます。</p>
+  <p>形は一つのままで、落とす向きだけで角が変わります。角は整数の組 (2c−5, 2c＋10) で表し、c＝p/q なら組は (2p−5q, 2p＋10q) です。</p>
+</div>
+<script>
+(function(){
+  const cv=document.getElementById('cv'), g=cv.getContext('2d'), W=cv.width, H=cv.height;
+  const sc=document.getElementById('sc');
+  let k=40, play=true, rot=true, dir=-1, t=0, ang=0.4; const tilt=0.35;
+  const S30=Math.sqrt(30), S50=Math.sqrt(50), QR=Math.sqrt(50/3);
+  const Hs=[0,1,2].map(i=>[-10/S30,0,QR*Math.cos(2*Math.PI*i/3+Math.PI/2),QR*Math.sin(2*Math.PI*i/3+Math.PI/2)]);
+  const L=[15/S30,25/S50,0,0], F=[15/S30,-25/S50,0,0];
+  function gcd(a,b){ a=Math.abs(a); b=Math.abs(b); while(b){ [a,b]=[b,a%b]; } return a; }
+  function shadow(v,c){ const th=Math.acos(Math.sqrt(c)); const C=Math.cos(th), S=Math.sin(th); return [v[2], v[3], v[0]*C - v[1]*S]; }
+  function P(p){
+    const ca=Math.cos(ang),sa=Math.sin(ang);
+    const X=p[0]*ca-p[1]*sa, Y=p[0]*sa+p[1]*ca;
+    const ct=Math.cos(tilt),st=Math.sin(tilt);
+    const Y2=Y*ct-p[2]*st, Z2=Y*st+p[2]*ct;
+    const s=55; return [W/2+X*s, H/2+30-Z2*s, Y2];
+  }
+  function draw(){
+    g.clearRect(0,0,W,H);
+    const c=k/40;
+    const pts=Hs.map(v=>({p:shadow(v,c),col:'#2ec4b6',r:12,lab:'H'})).concat([{p:shadow(L,c),col:'#e0b341',r:9,lab:'L'},{p:shadow(F,c),col:'#d9473b',r:9,lab:'F'}]);
+    // 点どうしの線（薄く）
+    for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){ const a=P(pts[i].p),b=P(pts[j].p); g.strokeStyle='rgba(120,114,100,0.35)'; g.setLineDash([4,4]); g.lineWidth=1; g.beginPath(); g.moveTo(a[0],a[1]); g.lineTo(b[0],b[1]); g.stroke(); }
+    g.setLineDash([]);
+    const O=P([0,0,0]);
+    pts.slice().sort((a,b)=>P(b.p)[2]-P(a.p)[2]).forEach(o=>{
+      const q=P(o.p); g.strokeStyle= o.lab==='H' ? '#2b2b2b' : 'rgba(60,60,60,0.45)'; g.lineWidth= o.lab==='H'?3:1.6;
+      g.beginPath(); g.moveTo(O[0],O[1]); g.lineTo(q[0],q[1]); g.stroke();
+      g.fillStyle=o.col; g.beginPath(); g.arc(q[0],q[1],o.r,0,Math.PI*2); g.fill(); g.strokeStyle='rgba(0,0,0,0.3)'; g.lineWidth=1; g.stroke();
+    });
+    g.fillStyle='#3a3a3a'; g.beginPath(); g.arc(O[0],O[1],6,0,Math.PI*2); g.fill();
+    // 組（整数）：c = k/40
+    let a=2*k-5*40, b=2*k+10*40; const d=gcd(a,b); a/=d; b/=d;
+    const deg=Math.acos(a/b)*180/Math.PI;   // 表示のためだけ
+    const cs = k===40?'1':k===0?'0':(()=>{ const d2=gcd(k,40); return (k/d2)+'/'+(40/d2); })();
+    const note = k===40?'（本当の角・水）':k===25?'（正四面体・CH₄）':k===0?'（平ら）':'';
+    document.getElementById('rd').innerHTML=`c＝${cs}　組 (${a}, ${b})　→　<b>${deg.toFixed(2)}°</b>${note}`;
+    sc.value=k;
+  }
+  function loop(){
+    if(rot) ang+=0.004;
+    if(play){ t++; const hold=(k===40||k===25||k===0)?90:6; if(t>=hold){ t=0; k+=dir; if(k<=0){k=0;dir=1;} if(k>=40){k=40;dir=-1;} } }
+    draw(); requestAnimationFrame(loop);
+  }
+  sc.oninput=()=>{ k=+sc.value; play=false; document.getElementById('bPlay').classList.remove('on'); };
+  document.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>{ k=+b.dataset.c; play=false; document.getElementById('bPlay').classList.remove('on'); });
+  document.getElementById('bPlay').onclick=function(){ play=!play; this.classList.toggle('on',play); };
+  document.getElementById('bRot').onclick=function(){ rot=!rot; this.classList.toggle('on',rot); };
+  loop();
+})();
+</script>
+</body>
+</html>
