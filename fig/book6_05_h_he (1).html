@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>図5-1 二つのギャスケットの星型八面体</title>
+<style>body{margin:0;font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;background:#fbfaf7;color:#222}
+.wrap{max-width:640px;margin:0 auto;padding:12px}h1{font-size:18px;margin:6px 0 10px}
+canvas{width:100%;background:#fff;border:1px solid #ddd;border-radius:6px}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}button{font-size:14px;padding:5px 12px;border:1px solid #888;background:#fff;border-radius:4px}
+button.on{background:#333;color:#fff}p{font-size:14px;line-height:1.7}</style></head><body><div class="wrap">
+<h1>図5-1 二つのギャスケットの星型八面体</h1>
+<canvas id="cv" width="600" height="520"></canvas>
+<div class="ctl"><button data-m="0" class="on">A（水素）</button><button data-m="1">A＋B（ヘリウム）</button><button data-m="2">1段のギャスケット二つ</button><button data-m="3">芯の正八面体</button></div>
+<p>一辺2の立方体に入る大きい正四面体は A と鏡の B の二つだけです。A だけが水素、A と B を重ねたものがヘリウムで、重ねた形は星型八面体になります。</p>
+<p>A と B を1段のギャスケットに割ると、どちらのギャスケットも真ん中に同じ正八面体の穴が開きます。二つのギャスケットを合わせたものは、星型八面体からこの芯を抜いた形、つまり星の角8つです。角は一辺1の小立方体8つに1つずつ入り、A の角と B の角が市松に並びます。6倍した体積は、立方体48、A 16、B 16、芯8、角1つ2、星24＝芯8＋角16 です。</p>
+</div><script>
+const cv=document.getElementById("cv"),c=cv.getContext("2d");
+const A=[[0,0,0],[0,2,2],[2,0,2],[2,2,0]],B=[[0,0,2],[0,2,0],[2,0,0],[2,2,2]];
+const F=[[0,1,2],[0,1,3],[0,2,3],[1,2,3]];
+const cap=(T,k)=>[T[k]].concat(T.filter((_,j)=>j!=k).map(q=>T[k].map((v,i)=>v+(q[i]-v)/2)));
+const O=[[1,1,0],[1,1,2],[1,0,1],[1,2,1],[0,1,1],[2,1,1]];
+const OF=[];for(const z of[0,1])for(const y of[2,3])for(const x of[4,5])OF.push([z,y,x]);
+let mode=0,t=0;
+document.querySelectorAll("button").forEach(b=>b.onclick=()=>{mode=+b.dataset.m;document.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x==b));});
+function rot(p){const q=p.map(v=>v-1),a=t,b=0.5;let x=q[0]*Math.cos(a)-q[2]*Math.sin(a),z=q[0]*Math.sin(a)+q[2]*Math.cos(a),y=q[1];
+  const y2=y*Math.cos(b)-z*Math.sin(b),z2=y*Math.sin(b)+z*Math.cos(b);return[300+x*110,260-y2*110,z2];}
+function draw(){c.clearRect(0,0,600,520);const tris=[];
+  const addT=(T,col,al)=>F.forEach(f=>tris.push({p:f.map(i=>rot(T[i])),col,al}));
+  if(mode==0)addT(A,"#d9824a",0.55);
+  if(mode==1){addT(A,"#d9824a",0.5);addT(B,"#3f86b8",0.5);}
+  if(mode==2){for(let k=0;k<4;k++){addT(cap(A,k),"#d9824a",0.75);addT(cap(B,k),"#3f86b8",0.75);}}
+  if(mode==3){OF.forEach(f=>tris.push({p:f.map(i=>rot(O[i])),col:"#6a9a4a",al:0.6}));for(let k=0;k<4;k++){addT(cap(A,k),"#d9824a",0.12);addT(cap(B,k),"#3f86b8",0.12);}}
+  // 立方体
+  const V=[];for(const x of[0,2])for(const y of[0,2])for(const z of[0,2])V.push([x,y,z]);
+  c.strokeStyle="#bbb";c.lineWidth=1;
+  for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){let d=0;for(let k=0;k<3;k++)if(V[i][k]!=V[j][k])d++;if(d==1){const a=rot(V[i]),b=rot(V[j]);c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();}}
+  tris.sort((u,v)=>(u.p[0][2]+u.p[1][2]+u.p[2][2])-(v.p[0][2]+v.p[1][2]+v.p[2][2]));
+  for(const tr of tris){c.beginPath();c.moveTo(tr.p[0][0],tr.p[0][1]);c.lineTo(tr.p[1][0],tr.p[1][1]);c.lineTo(tr.p[2][0],tr.p[2][1]);c.closePath();
+    c.globalAlpha=tr.al;c.fillStyle=tr.col;c.fill();c.globalAlpha=1;c.strokeStyle="#333";c.lineWidth=0.8;c.stroke();}
+  t+=0.008;requestAnimationFrame(draw);}
+draw();
+</script></body></html>
