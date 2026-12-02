@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>2 層が 1 層になる ― 転がって延びる金属</title>
+<style>
+  body{margin:0;background:#f3f4f2;color:#1d2422;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.7}
+  .wrap{max-width:760px;margin:0 auto;padding:12px;display:grid;gap:10px}
+  h1{font-size:1.2rem;margin:4px 0 0}
+  canvas{width:100%;height:auto;background:#fff;border:1px solid #c9cfcc;border-radius:6px;display:block;touch-action:none}
+  .ctrl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem}
+  button{font:inherit;padding:4px 12px;border:1px solid #c9cfcc;background:#fff;border-radius:4px;cursor:pointer}
+  button.on{background:#333;color:#fff;border-color:#333}
+  p{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>2 層が 1 層になる ― 転がって延びる金属</h1>
+<canvas id="cv" width="760" height="460" aria-label="高さ 2 の立方体の柱が右端から倒れるのと同時に、床に寝た列がそろって右へ転がって場所を空け、最後に高さ 1・長さ 2 倍の一列になる図"></canvas>
+<div class="ctrl">
+  <button id="play" class="on">再生</button>
+  <button id="spin" class="on">回転</button>
+  <button id="reset">はじめから</button>
+</div>
+<p>高さ 2 の立方格子（柱 4 本）が、右端の柱から、右下の辺を軸に 90 度倒れます。柱が倒れるのと同じ一手で、床に寝た列は全部そろって右へ 90 度転がり、次の場所を空けます。倒れることと転がることが同時に進むので、柱 4 本が 4 手で寝ます。最後には、高さ 1・長さ 2 倍の一列になります。厚みが半分になり、長さが倍になります。</p>
+<p>立方体の中の正四面体（青 1a、橙 1b）は、90 度転がるたびに入れ替わります。転がった先の升は、ちょうど隣の升なので、立方格子の互い違いはどの一手のあとも崩れません（ch12_flatten.py）。転がさずに滑らせるだけだと、互い違いが崩れます。ドラッグで向きを変えられます。</p>
+</div>
+<script>
+(function(){
+const N=4, NY=2;
+const cv=document.getElementById("cv"),g=cv.getContext("2d");
+let cubes, phases, pi, th, hold, play=true, spin=true, yaw=-0.5, pitch=0.45, t0=performance.now();
+function reset(){
+  cubes=[];for(let x=0;x<N;x++)for(let y=0;y<NY;y++)for(const z of [0,1])cubes.push({x,y,z,par:(x+y+z)%2});
+  phases=[];for(let k=N-1;k>=0;k--)phases.push({k});
+  pi=0;th=0;hold=0.8;
+}
+function movers(ph){ // 同じ一手で、床の列が転がり、柱が倒れる
+  return cubes.filter(c=>c.z===0&&c.x>ph.k).map(c=>({c,px:c.x+1})).concat(cubes.filter(c=>c.x===ph.k).map(c=>({c,px:ph.k+1})));
+}
+function apply(ph){
+  for(const c of cubes){
+    if(c.z===0&&c.x>ph.k){c.x+=1;c.par^=1;}
+    else if(c.x===ph.k){if(c.z===0)c.x+=1;else{c.x+=2;c.z=0;}c.par^=1;}
+  }
+}
+const COL=[[47,111,143],[176,101,42]];
+function corners(par){const o=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++)if((a+b+c+par)%2===0)o.push([a,b,c]);return o;}
+function rot(p,px,ang){const x=p[0]-px,z=p[2],c=Math.cos(ang),s=Math.sin(ang);return [px+x*c+z*s,p[1],-x*s+z*c];}
+function proj(p){const ctr=[N+0.5,NY/2,0.6];let x=p[0]-ctr[0],y=p[1]-ctr[1],z=p[2]-ctr[2];
+  const cy=Math.cos(yaw),sy=Math.sin(yaw);const X=x*cy-y*sy,Y=x*sy+y*cy;const cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const sc=cv.width/(2*N+3);return [cv.width/2+X*sc,cv.height/2-(z*cp+Y*sp)*sc,Y*cp-z*sp];}
+function draw(){
+  const ph=phases[pi], ang=th*Math.PI/180, items=[];
+  const mv=new Map();if(ph)for(const m of movers(ph))mv.set(m.c,m.px);
+  // 床
+  const F=[[-0.5,0,0],[2*N+1.5,0,0],[2*N+1.5,NY,0],[-0.5,NY,0]].map(proj);
+  items.push({V:F,z:1e9,col:[230,232,228],a:1});
+  for(const c of cubes){
+    const tf=q=>{const p=[c.x+q[0],c.y+q[1],c.z+q[2]];return mv.has(c)?rot(p,mv.get(c),ang):p;};
+    const C8=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let d=0;d<2;d++)C8.push(proj(tf([a,b,d])));
+    for(const [i,j] of [[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]])
+      items.push({V:[C8[i],C8[j]],z:(C8[i][2]+C8[j][2])/2+0.02,line:true});
+    const T=corners(c.par).map(q=>proj(tf(q)));
+    for(let i=0;i<4;i++){const f=T.filter((_,k)=>k!==i);items.push({V:f,z:f.reduce((s,v)=>s+v[2],0)/3,col:COL[c.par],a:0.6,edge:true});}
+  }
+  items.sort((a,b)=>b.z-a.z);
+  g.clearRect(0,0,cv.width,cv.height);
+  for(const it of items){g.beginPath();g.moveTo(it.V[0][0],it.V[0][1]);for(let i=1;i<it.V.length;i++)g.lineTo(it.V[i][0],it.V[i][1]);
+    if(it.line){g.strokeStyle="rgba(60,70,66,0.75)";g.lineWidth=1;g.stroke();}
+    else{g.closePath();g.fillStyle=`rgba(${it.col.join(",")},${it.a})`;g.fill();if(it.edge){g.strokeStyle="rgba(0,0,0,0.25)";g.lineWidth=0.6;g.stroke();}}}
+  const ok=cubes.every(c=>(c.x+c.y+c.z+c.par)%2===0);
+  const hi=Math.max(...cubes.map(c=>c.z))+1, xs=cubes.map(c=>c.x), len=Math.max(...xs)-Math.min(...xs)+1;
+  g.fillStyle="#1d2422";g.font="bold 17px sans-serif";g.textAlign="left";
+  const msg=!ph?"できあがり：高さ 1・長さ 2 倍の一列":`柱 ${ph.k+1} が倒れるのと同時に、床の列が右へ一つ転がる（${Math.round(th)}°）`;
+  g.fillText(msg,14,28);
+  g.font="15px sans-serif";g.fillStyle="#5f6b67";
+  g.fillText(`高さ ${hi}・長さ ${len}　　互い違い（x+y+z と向きの和が偶数）：${ok?"崩れない":"崩れた"}`,14,52);
+}
+function loop(t){const dt=Math.min(0.05,(t-t0)/1000);t0=t;
+  if(spin)yaw+=dt*0.12;
+  if(play){
+    if(hold>0){hold-=dt;}
+    else if(pi<phases.length){const ph=phases[pi];const m=movers(ph);
+      if(m.length===0){pi++;}else{th+=dt*70;if(th>=90){apply(ph);th=0;pi++;hold=0.35;}}}
+    else{hold=2.5;reset();hold=2.5;}
+  }
+  draw();requestAnimationFrame(loop);}
+document.getElementById("play").onclick=function(){play=!play;this.classList.toggle("on",play);};
+document.getElementById("spin").onclick=function(){spin=!spin;this.classList.toggle("on",spin);};
+document.getElementById("reset").onclick=()=>reset();
+let drag=null;cv.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY,yaw,pitch];});
+window.addEventListener("pointerup",()=>drag=null);
+window.addEventListener("pointermove",e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*0.01;pitch=Math.max(0.05,Math.min(1.45,drag[3]+(e.clientY-drag[1])*0.01));});
+reset();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

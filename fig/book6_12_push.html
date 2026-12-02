@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>後ろから押すと、棚が一緒に倒れていく ― 金属が延びる</title>
+<style>
+  body{margin:0;background:#f3f4f2;color:#1d2422;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.7}
+  .wrap{max-width:760px;margin:0 auto;padding:12px;display:grid;gap:10px}
+  h1{font-size:1.2rem;margin:4px 0 0}
+  canvas{width:100%;height:auto;background:#fff;border:1px solid #c9cfcc;border-radius:6px;display:block;touch-action:none}
+  .ctrl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem}
+  button{font:inherit;padding:4px 12px;border:1px solid #c9cfcc;background:#fff;border-radius:4px;cursor:pointer}
+  button.on{background:#333;color:#fff;border-color:#333}
+  p{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>後ろから押すと、棚が一緒に倒れていく ― 金属が延びる</h1>
+<canvas id="cv" width="760" height="460" aria-label="高さ 2 の立方体の棚が後ろから押されて全部同時に傾き、前の棚から順に床に寝て、寝た列は転がりながら前へ延び、最後に高さ 1・長さ 2 倍の一列になる図"></canvas>
+<div class="ctrl">
+  <button id="play" class="on">再生</button>
+  <button id="spin" class="on">回転</button>
+  <button id="reset">はじめから</button>
+</div>
+<p>高さ 2 の棚（立方体が縦に 2 個）が 5 本並んでいます。後ろ（左）から押すと、全部の棚が同時に傾き始めます。後ろの棚は、前の棚に寄りかかれる角度まで傾きます。床に着くのは一番前の棚からで、前の棚が寝ると、寝た列はそろって前へ 90 度ずつ転がり、すぐ後ろの棚が空いた所へ倒れ込みます。どの棚もどの瞬間も動いていて、床に着く順番だけが前から後ろへ波のように伝わります。</p>
+<p>床に寝た立方体は、どれも升にぴったり乗り、中の正四面体（青 1a、橙 1b）は 90 度ごとに入れ替わって、立方格子の互い違いが崩れません（ch12_flatten.py の同時進行と同じ並び）。傾いている途中の棚は、升に乗らない中間の姿です。最後に、高さ 1・長さ 2 倍の一列になります。ドラッグで向きを変えられます。</p>
+</div>
+<script>
+(function(){
+const N=5, NY=2, D2R=Math.PI/180;
+const cv=document.getElementById("cv"),g=cv.getContext("2d");
+let cols, lying, front, prog, hold, push, play=true, spin=true, yaw=-0.5, pitch=0.4, t0=performance.now();
+function reset(){
+  cols=[];for(let k=0;k<N;k++)cols.push({k,lean:0,down:false});
+  lying=[];front=N-1;prog=0;hold=0.6;push=0;
+}
+// x–z の断面での多角形（重なりの判定用）
+function rotP(dx,dz,px,a){const c=Math.cos(a),s=Math.sin(a);return [px+dx*c+dz*s,-dx*s+dz*c];}
+function colPoly(k,a){const px=k+1;return [[-1,0],[0,0],[0,2],[-1,2]].map(([dx,dz])=>rotP(dx,dz,px,a));}
+function sqPoly(x,a){const px=x+1;return [[-1,0],[0,0],[0,1],[-1,1]].map(([dx,dz])=>rotP(dx,dz,px,a));}
+function overlap(P,Q){const eps=1e-6;
+  for(const S of [P,Q])for(let i=0;i<S.length;i++){const a=S[i],b=S[(i+1)%S.length];const nx=b[1]-a[1],nz=a[0]-b[0];
+    let p0=1e9,p1=-1e9,q0=1e9,q1=-1e9;for(const v of P){const d=v[0]*nx+v[1]*nz;p0=Math.min(p0,d);p1=Math.max(p1,d);}
+    for(const v of Q){const d=v[0]*nx+v[1]*nz;q0=Math.min(q0,d);q1=Math.max(q1,d);}
+    if(p1<=q0+eps||q1<=p0+eps)return false;}
+  return true;}
+function settleLeans(rollA){
+  // 押す角度 push まで傾けたいが、前のもの（棚・寝た立方体）に重ならない角度に収める
+  const objs=[];
+  for(const L of lying)objs.push(sqPoly(L.x,rollA));
+  for(let k=N-1;k>=0;k--){const c=cols[k];if(c.down)continue;
+    if(k===front){objs.push(colPoly(k,c.lean));continue;}
+    let lo=0,hi=Math.max(c.lean,Math.min(push,80*D2R));
+    if(!objs.some(o=>overlap(colPoly(k,hi),o)))lo=hi;
+    else{for(let it=0;it<24;it++){const m=(lo+hi)/2;if(objs.some(o=>overlap(colPoly(k,m),o)))hi=m;else lo=m;}}
+    c.lean=Math.max(c.lean*0,lo);objs.push(colPoly(k,c.lean));}
+}
+const COL=[[47,111,143],[176,101,42]];
+function corners(par){const o=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++)if((a+b+c+par)%2===0)o.push([a,b,c]);return o;}
+function r3(p,px,a){const q=rotP(p[0]-px,p[2],px,a);return [q[0],p[1],q[1]];}
+function proj(p){const ctr=[N+0.5,NY/2,0.7];let x=p[0]-ctr[0],y=p[1]-ctr[1],z=p[2]-ctr[2];
+  const cy=Math.cos(yaw),sy=Math.sin(yaw);const X=x*cy-y*sy,Y=x*sy+y*cy;const cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const sc=cv.width/(2*N+3);return [cv.width/2+X*sc,cv.height/2-(z*cp+Y*sp)*sc,Y*cp-z*sp];}
+function cubeItems(items,tf,par){
+  const C8=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let d=0;d<2;d++)C8.push(proj(tf([a,b,d])));
+  for(const [i,j] of [[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]])
+    items.push({V:[C8[i],C8[j]],z:(C8[i][2]+C8[j][2])/2+0.02,line:true});
+  const T=corners(par).map(q=>proj(tf(q)));
+  for(let i=0;i<4;i++){const f=T.filter((_,k)=>k!==i);items.push({V:f,z:f.reduce((s,v)=>s+v[2],0)/3,col:COL[par],a:0.6,edge:true});}
+}
+function draw(rollA){
+  const items=[];
+  const F=[[-0.5,0,0],[2*N+1.5,0,0],[2*N+1.5,NY,0],[-0.5,NY,0]].map(proj);items.push({V:F,z:1e9,col:[230,232,228],a:1});
+  for(const L of lying)cubeItems(items,q=>r3([L.x+q[0],L.y+q[1],q[2]],L.x+1,rollA),L.par);
+  for(const c of cols){if(c.down)continue;
+    for(let y=0;y<NY;y++)for(const z of [0,1])cubeItems(items,q=>r3([c.k+q[0],y+q[1],z+q[2]],c.k+1,c.lean),(c.k+y+z)%2);}
+  items.sort((a,b)=>b.z-a.z);
+  g.clearRect(0,0,cv.width,cv.height);
+  for(const it of items){g.beginPath();g.moveTo(it.V[0][0],it.V[0][1]);for(let i=1;i<it.V.length;i++)g.lineTo(it.V[i][0],it.V[i][1]);
+    if(it.line){g.strokeStyle="rgba(60,70,66,0.75)";g.lineWidth=1;g.stroke();}
+    else{g.closePath();g.fillStyle=`rgba(${it.col.join(",")},${it.a})`;g.fill();if(it.edge){g.strokeStyle="rgba(0,0,0,0.25)";g.lineWidth=0.6;g.stroke();}}}
+  const ok=lying.every(L=>(L.x+L.y+L.par)%2===0);
+  const standing=cols.filter(c=>!c.down).length;
+  g.fillStyle="#1d2422";g.font="bold 17px sans-serif";g.textAlign="left";
+  g.fillText(front>=0?`後ろから押す：全部の棚が傾き、前の棚 ${front+1} が床に着く`:"できあがり：高さ 1・長さ 2 倍の一列",14,28);
+  g.font="15px sans-serif";g.fillStyle="#5f6b67";
+  const len=lying.length?Math.max(...lying.map(L=>L.x))-Math.min(...lying.map(L=>L.x))+1:0;
+  g.fillText(`立っている棚 ${standing}・寝た列の長さ ${len}　　寝た立方体の互い違い：${ok?"崩れない":"崩れた"}`,14,52);
+}
+function land(k){
+  // 棚 k が寝る：下 (k,z=0)→升 k+1、上 (k,z=1)→升 k+2、どちらも向きが入れ替わる。同じ一手で寝た列は一つ前へ転がる
+  for(const L of lying){L.x+=1;L.par^=1;}
+  for(let y=0;y<NY;y++){lying.push({x:k+1,y,par:((k+y+0)%2)^1});lying.push({x:k+2,y,par:((k+y+1)%2)^1});}
+  cols[k].down=true;
+}
+function loop(t){const dt=Math.min(0.05,(t-t0)/1000);t0=t;
+  if(spin)yaw+=dt*0.1;
+  let rollA=0;
+  if(play){
+    if(hold>0){hold-=dt;}
+    else if(front>=0){
+      push=Math.min(push+dt*25*D2R,80*D2R);
+      const c=cols[front];prog=Math.min(1,prog+dt*0.8);
+      const a0=c.a0===undefined?(c.a0=c.lean):c.a0;
+      c.lean=a0+(90*D2R-a0)*prog; rollA=90*D2R*prog;
+      settleLeans(rollA);
+      if(prog>=1){land(front);front--;prog=0;rollA=0;hold=0.15;}
+    } else {hold=2.5;reset();}
+  } else rollA=front>=0?90*D2R*prog:0;
+  draw(rollA);requestAnimationFrame(loop);}
+document.getElementById("play").onclick=function(){play=!play;this.classList.toggle("on",play);};
+document.getElementById("spin").onclick=function(){spin=!spin;this.classList.toggle("on",spin);};
+document.getElementById("reset").onclick=()=>reset();
+let drag=null;cv.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY,yaw,pitch];});
+window.addEventListener("pointerup",()=>drag=null);
+window.addEventListener("pointermove",e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*0.01;pitch=Math.max(0.05,Math.min(1.45,drag[3]+(e.clientY-drag[1])*0.01));});
+reset();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>金・銀・銅の格子模型 ― 席を平面に並べる</title>
+<style>
+  body{margin:0;font-family:"Hiragino Sans","Noto Sans JP",sans-serif;background:#faf8f3;color:#222}
+  .wrap{max-width:720px;margin:0 auto;padding:12px}
+  h1{font-size:18px;margin:6px 0 10px}
+  .bar{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  button{border:1px solid #888;background:#fff;border-radius:6px;padding:5px 12px;font-size:14px;cursor:pointer}
+  button.on{background:#333;color:#fff;border-color:#333}
+  canvas{width:100%;height:auto;background:#fff;border:1px solid #ddd;border-radius:6px;display:block}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:8px 0}
+  .sw{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:4px;border:1px solid #999}
+  .info{font-size:14px;margin:6px 0 10px;min-height:2.6em}
+  .desc{font-size:14px;line-height:1.75}
+  .desc p{margin:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>金・銀・銅の格子模型 ― 席を平面に並べる</h1>
+<div class="bar">
+  <button data-z="29">銅 Cu 29</button>
+  <button data-z="47">銀 Ag 47</button>
+  <button data-z="79">金 Au 79</button>
+  <button id="auto" class="on">自動で切り替え</button>
+</div>
+<canvas id="cv" width="680" height="440"></canvas>
+<div class="legend">
+  <span><span class="sw" style="background:#9aa6b8"></span>星（A と B がそろって閉じた席）</span>
+  <span><span class="sw" style="background:#e0533d"></span>A だけの席</span>
+  <span><span class="sw" style="background:#2f6fd6"></span>B だけの席</span>
+  <span><span class="sw" style="background:#fff3c4"></span>空（閉じた島）</span>
+  <span><span class="sw" style="background:#fff;border:2px solid #222"></span>原子一つ（周期の三角形）</span>
+</div>
+<div class="info" id="info"></div>
+<div class="desc">
+<p>第7章の席の表（頂→底→上）で、原子番号まで席を埋めます。一番外の周期の三角形（銅・銀は3行、金は4行）を原子一つとし、表（上向き）とその鏡（下向き、A と B が入れ替わる）を交互にして平面に敷き詰めました。</p>
+<p>小さな三角形一つが立方体一つにあたり、そこに A（1a）と B（1b）の二つの席があります。灰色は二つとも埋まった星、赤は A だけ、青は B だけ、黄色は空です。</p>
+<p>銅・銀・金のどれでも、一つだけ埋まった席（赤と青）は、隣の原子の鏡の席と並んで、原子の境をまたぐ A・B の組になります（白い枠）。空いた部分は、6つずつの閉じた島に分かれます。金では、f の行の星が一行増えますが、模様は同じです。</p>
+</div>
+</div>
+<script>
+(function(){
+const SIZES=[1,2,2,3,3,4,4], Z0={1:0,2:2,3:10,4:18,5:36,6:54,7:86};
+const NAME={29:"銅 Cu",47:"銀 Ag",79:"金 Au"};
+function period(Z){let p=1;for(const k in Z0){if(Z0[k]<Z)p=+k;}return p;}
+function outer(Z){
+  const p=period(Z),t=SIZES[p-1],S={};let k=0;
+  const rows=[1];for(let r=t;r>1;r--)rows.push(r);
+  for(const r of rows)for(const ab of ["A","B"])for(let j=0;j<2*r-1;j++){k++;if(Z0[p]+k<=Z){const key=r+","+j;(S[key]=S[key]||new Set()).add(ab);}}
+  return {t,S,p};
+}
+function unitUp(X,Y,t,r,j){const y=Y+t-r;return j%2===0?[X+j/2,y,0]:[X+(j-1)/2,y,1];}
+function verts(u){const[x,y,o]=u;return o===0?[[x,y],[x+1,y],[x,y+1]]:[[x+1,y],[x,y+1],[x+1,y+1]];}
+function fromVerts(vs){const mx=Math.min(...vs.map(v=>v[0])),my=Math.min(...vs.map(v=>v[1]));
+  const a=verts([mx,my,0]).map(v=>v+"").sort().join("|"),b=vs.map(v=>v+"").sort().join("|");return a===b?[mx,my,0]:[mx,my,1];}
+const N=3;
+function build(Z){
+  const {t,S,p}=outer(Z),cells=[],atoms=[];
+  for(let a=0;a<N;a++)for(let b=0;b<N;b++){
+    const X=a*t,Y=b*t,c=X+Y+t;
+    atoms.push([[X,Y],[X+t,Y],[X,Y+t]]);atoms.push([[X+t,Y],[X,Y+t],[X+t,Y+t]]);
+    for(let r=1;r<=t;r++)for(let j=0;j<2*r-1;j++){
+      const u=unitUp(X,Y,t,r,j),m=fromVerts(verts(u).map(([x,y])=>[c-y,c-x]));
+      const ab=S[r+","+j]||new Set();
+      cells.push({u,ab:new Set(ab),atom:[a,b,0],row:r});
+      cells.push({u:m,ab:new Set([...ab].map(q=>q==="A"?"B":"A")),atom:[a,b,1],row:r});
+    }
+  }
+  return {t,p,cells,atoms};
+}
+const cv=document.getElementById("cv"),g=cv.getContext("2d");
+const H3=Math.sqrt(3)/2;
+let cur=29,auto=true,phase=0,timer=null;
+function draw(Z,hl){
+  const {t,p,cells,atoms}=build(Z);
+  const W=N*t*1.5+0.5, Hh=N*t*H3;
+  const s=Math.min((cv.width-40)/W,(cv.height-40)/Hh);
+  const ox=(cv.width-W*s)/2, oy=(cv.height+Hh*s)/2;
+  const P=([x,y])=>[ox+(x+y/2)*s, oy-y*H3*s];
+  g.clearRect(0,0,cv.width,cv.height);
+  const key=c=>c.u.join(",");
+  const map=new Map(cells.map(c=>[key(c),c]));
+  for(const c of cells){
+    const vs=verts(c.u).map(P);
+    g.beginPath();g.moveTo(...vs[0]);g.lineTo(...vs[1]);g.lineTo(...vs[2]);g.closePath();
+    let col="#fff3c4";
+    if(c.ab.size===2)col="#9aa6b8";else if(c.ab.has("A"))col="#e0533d";else if(c.ab.has("B"))col="#2f6fd6";
+    g.fillStyle=col;g.fill();g.strokeStyle="rgba(0,0,0,0.18)";g.lineWidth=1;g.stroke();
+  }
+  g.strokeStyle="#222";g.lineWidth=2.4;
+  for(const at of atoms){const vs=at.map(P);g.beginPath();g.moveTo(...vs[0]);g.lineTo(...vs[1]);g.lineTo(...vs[2]);g.closePath();g.stroke();}
+  // 原子の境をまたぐ A・B の組を白枠で
+  const nb=u=>{const[x,y,o]=u;return o===0?[[x,y-1,1],[x-1,y,1],[x,y,1]]:[[x,y+1,0],[x+1,y,0],[x,y,0]];};
+  if(hl){
+    g.lineWidth=3;g.strokeStyle="#fff";
+    for(const c of cells){
+      if(c.ab.size!==1)continue;
+      for(const w of nb(c.u)){const d=map.get(w.join(","));
+        if(d&&d.ab.size===1&&[...d.ab][0]!==[...c.ab][0]&&(d.atom+"")!==(c.atom+"")){
+          const a=verts(c.u),b=verts(d.u);const sh=a.filter(v=>b.some(q=>q[0]===v[0]&&q[1]===v[1])).map(P);
+          if(sh.length===2){g.beginPath();g.moveTo(...sh[0]);g.lineTo(...sh[1]);g.stroke();}
+        }}
+    }
+  }
+  let star=0,a1=0,b1=0,emp=0;for(const c of cells){if(c.ab.size===2)star++;else if(c.ab.has("A"))a1++;else if(c.ab.has("B"))b1++;else emp++;}
+  const na=atoms.length;
+  document.getElementById("info").textContent=
+    `${NAME[Z]}：周期${p}・三角形${t}行。原子${na}個で 星${star}・A だけ${a1}・B だけ${b1}・空${emp}（原子2つごとに A・B の組が一つ、空は6つずつの島）`;
+  document.querySelectorAll("button[data-z]").forEach(b=>b.classList.toggle("on",+b.dataset.z===Z));
+}
+function tick(){phase++;const hl=phase%2===0;if(hl===false){const order=[29,47,79];cur=order[(order.indexOf(cur)+1)%3];}draw(cur,hl);}
+document.querySelectorAll("button[data-z]").forEach(b=>b.onclick=()=>{auto=false;document.getElementById("auto").classList.remove("on");clearInterval(timer);cur=+b.dataset.z;draw(cur,true);});
+document.getElementById("auto").onclick=function(){auto=!auto;this.classList.toggle("on",auto);clearInterval(timer);if(auto)timer=setInterval(tick,1800);};
+draw(cur,true);timer=setInterval(tick,1800);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>立方格子が転がって延びる ― 90 度でスッポリ嵌る</title>
+<style>
+  body{margin:0;background:#f3f4f2;color:#1d2422;font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.7}
+  .wrap{max-width:760px;margin:0 auto;padding:12px;display:grid;gap:10px}
+  h1{font-size:1.2rem;margin:4px 0 0}
+  canvas{width:100%;height:auto;background:#fff;border:1px solid #c9cfcc;border-radius:6px;display:block;touch-action:none}
+  .ctrl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem}
+  button{font:inherit;padding:4px 12px;border:1px solid #c9cfcc;background:#fff;border-radius:4px;cursor:pointer}
+  button.on{background:#333;color:#fff;border-color:#333}
+  p{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>立方格子が転がって延びる ― 90 度でスッポリ嵌る</h1>
+<canvas id="cv" width="760" height="520" aria-label="下の段の立方格子の上で、上の段の立方体が辺を軸に 0 度から 90 度まで転がり、途中で隣どうしの間に隙間が開き、90 度で隣の升に嵌る図"></canvas>
+<div class="ctrl">
+  <button id="play" class="on">再生</button>
+  <button id="spin" class="on">回転</button>
+  <label>角度 <input id="ang" type="range" min="0" max="90" value="0"></label>
+  <span id="deg"></span>
+</div>
+<p>下の段は動かない立方格子です。立方体の中には正四面体 1a（青）か 1b（橙）が入り、隣どうしで互い違いに並んでいます（第10章・第11章）。上の段の立方体が、それぞれ右下の辺を軸に、そろって転がります。</p>
+<p>転がる途中では、上の段の隣どうしの間に隙間（紫）が開きます。隙間は 45 度で一番大きく、90 度で閉じます。90 度転がった立方体は、ちょうど右隣の升に嵌ります。中の正四面体は 90 度回ると 1a と 1b が入れ替わるので、嵌った升でも互い違いの模様は崩れません。上の段全体が一升ずれて、格子の形のまま延びます。</p>
+<p>コップのサイコロを揺するだけでは詰まって動かず、斜めにすると転がるのと同じです。ドラッグで向きを変えられます。</p>
+</div>
+<script>
+(function(){
+const NX=5, NY=3;
+const cv=document.getElementById("cv"),g=cv.getContext("2d");
+let th=0, play=true, spin=true, yaw=-0.55, pitch=0.42, t0=performance.now(), hold=0;
+const COL={A:[47,111,143],B:[176,101,42]};
+function corners(par){const o=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++)if((a+b+c+par)%2===0)o.push([a,b,c]);return o;}
+function rotXZ(p,cx,cz,ang){const x=p[0]-cx,z=p[2]-cz,c=Math.cos(ang),s=Math.sin(ang);return [cx+x*c+z*s,p[1],cz-x*s+z*c];}
+function proj(p){const ctr=[NX/2+0.5,NY/2,1];let x=p[0]-ctr[0],y=p[1]-ctr[1],z=p[2]-ctr[2];
+  const cy=Math.cos(yaw),sy=Math.sin(yaw);const X=x*cy-y*sy,Y=x*sy+y*cy;const cp=Math.cos(pitch),sp=Math.sin(pitch);
+  const sc=Math.min(cv.width,cv.height)/(NX+2)*1.05;return [cv.width/2+X*sc,cv.height/2-(z*cp+Y*sp)*sc,Y*cp-z*sp];}
+function draw(){
+  const ang=th*Math.PI/180, items=[];
+  const pushFace=(P,col,a,edge)=>{const V=P.map(proj);items.push({V,z:V.reduce((s,v)=>s+v[2],0)/V.length,col,a,edge});};
+  const cubeEdges=(C,col)=>{const E=[[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]];
+    for(const [i,j] of E){const V=[proj(C[i]),proj(C[j])];items.push({V,z:(V[0][2]+V[1][2])/2+0.02,line:true,col});}};
+  const tet=(pts,par)=>{const c=COL[par?"B":"A"];
+    for(let i=0;i<4;i++){const f=pts.filter((_,k)=>k!==i);pushFace(f,c,0.55,true);}};
+  // 下の段（z=0）
+  for(let x=0;x<NX+1;x++)for(let y=0;y<NY;y++){const par=(x+y)%2;
+    const C8=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++)C8.push([x+a,y+b,c]);
+    cubeEdges(C8,"rgba(140,150,146,0.7)");tet(corners(par).map(q=>[x+q[0],y+q[1],q[2]]),par);}
+  // 上の段（z=1）：右下の辺 (x+1, z=1) を軸に転がる
+  for(let x=0;x<NX;x++)for(let y=0;y<NY;y++){const par=(x+y+1)%2;
+    const C8=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++)C8.push(rotXZ([x+a,y+b,1+c],x+1,1,ang));
+    cubeEdges(C8,"rgba(60,70,66,0.9)");tet(corners(par).map(q=>rotXZ([x+q[0],y+q[1],1+q[2]],x+1,1,ang)),par);
+    // 隣との間の隙間（x と x+1 の間）
+    if(x<NX-1&&th>0&&th<90){for(const yy of [y,y+1]){}
+      const P=[[x+1,y,1],rotXZ([x+1,y,2],x+1,1,ang),rotXZ([x+1,y,2],x+2,1,ang),rotXZ([x+1,y,1],x+2,1,ang)];
+      const Q=P.map(p=>[p[0],p[1]+1,p[2]]);
+      pushFace(P,[122,63,209],0.28,false);pushFace(Q,[122,63,209],0.28,false);
+      for(let i=0;i<4;i++){const j=(i+1)%4;pushFace([P[i],P[j],Q[j],Q[i]],[122,63,209],0.22,false);}}
+  }
+  items.sort((a,b)=>b.z-a.z);
+  g.clearRect(0,0,cv.width,cv.height);
+  for(const it of items){g.beginPath();g.moveTo(it.V[0][0],it.V[0][1]);for(let i=1;i<it.V.length;i++)g.lineTo(it.V[i][0],it.V[i][1]);
+    if(it.line){g.strokeStyle=it.col;g.lineWidth=1;g.stroke();}
+    else{g.closePath();g.fillStyle=`rgba(${it.col.join(",")},${it.a})`;g.fill();if(it.edge){g.strokeStyle="rgba(0,0,0,0.25)";g.lineWidth=0.6;g.stroke();}}}
+  g.fillStyle="#1d2422";g.font="bold 18px sans-serif";g.textAlign="left";
+  g.fillText(`転がった角度 ${Math.round(th)}°`,14,28);
+  g.font="15px sans-serif";g.fillStyle=th>=89.5?"#7a3fd1":"#5f6b67";
+  g.fillText(th>=89.5?"90°：隣の升にスッポリ嵌る（1a↔1b が入れ替わり、互い違いのまま）":(th<0.5?"0°：詰まって動かない（揺すっても転がらない）":"途中：隣どうしの間に隙間が開く"),14,52);
+  document.getElementById("deg").textContent=Math.round(th)+"°";document.getElementById("ang").value=Math.round(th);
+}
+function loop(t){const dt=Math.min(0.05,(t-t0)/1000);t0=t;
+  if(spin)yaw+=dt*0.15;
+  if(play){if(hold>0){hold-=dt;if(hold<=0&&th>=90){th=0;hold=0.8;}}else{th+=dt*30;if(th>=90){th=90;hold=1.6;}}}
+  draw();requestAnimationFrame(loop);}
+document.getElementById("play").onclick=function(){play=!play;this.classList.toggle("on",play);};
+document.getElementById("spin").onclick=function(){spin=!spin;this.classList.toggle("on",spin);};
+document.getElementById("ang").oninput=function(){play=false;document.getElementById("play").classList.remove("on");th=+this.value;};
+let drag=null;cv.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY,yaw,pitch];});
+window.addEventListener("pointerup",()=>drag=null);
+window.addEventListener("pointermove",e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*0.01;pitch=Math.max(0.05,Math.min(1.45,drag[3]+(e.clientY-drag[1])*0.01));});
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>金・銀・銅の立体模型 ― 周期の枠と埋まる順序</title>
+<style>
+  :root{--bg:#f3f4f2;--panel:#fff;--fg:#1d2422;--muted:#5f6b67;--line:#c9cfcc;--cube:#b4bcb9;--ta:#2f6f8f;--tb:#b0652a}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.7}
+  .wrap{max-width:760px;margin:0 auto;padding:12px;display:grid;gap:10px}
+  h1{font-size:1.2rem;margin:4px 0 0}
+  canvas{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;display:block;touch-action:none}
+  .ctrl{display:flex;flex-wrap:wrap;gap:6px}
+  button{font:inherit;font-size:.85rem;padding:4px 12px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:4px;cursor:pointer}
+  button.on{border-color:#333;background:#333;color:#fff}
+  .info{font-size:.9rem;min-height:2.4em}
+  table{border-collapse:collapse;font-size:.85rem}
+  th,td{padding:3px 9px;border-bottom:1px solid var(--line);text-align:left}
+  p{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>金・銀・銅の立体模型 ― 周期の枠と埋まる順序</h1>
+<div class="ctrl">
+  <button data-z="13">アルミ Al 13</button>
+  <button data-z="29" class="on">銅 Cu 29</button>
+  <button data-z="47">銀 Ag 47</button>
+  <button data-z="79">金 Au 79</button>
+  <span style="align-self:center;font-size:.8rem;color:#5f6b67">対照：</span>
+  <button data-z="28">Ni 28</button>
+  <button data-z="30">Zn 30</button>
+  <button data-z="46">Pd 46</button>
+  <button data-z="78">Pt 78</button>
+  <button id="top">真上から</button>
+  <button id="rot" class="on">回転</button>
+</div>
+<canvas id="cv" width="760" height="600" aria-label="銅・銀・金の、一番外の周期の枠（立方体）を平面の立方格子に並べた図"></canvas>
+<div class="info" id="info"></div>
+<p>「周期表を登る正四面体」の模型をそのまま使います。立方体の枠一つに、正四面体 A（青）と鏡像 B（橙）が入り、同じ長さの周期の対が同じ枠の A と B を埋めます。K〜Kr が A、Rb〜Xe が B（3 で割った段：A 10・B 10）、Cs〜Rn が A、Fr〜Og が B（2×2 で割った段：A 16・B 16）です。</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>元素</th><th>一番外の枠</th><th>A の側（閉じた・席一つ）</th><th>B の側（閉じた・席一つ）</th><th>真上から（閉じた・席一つ・すき間）</th></tr></thead>
+<tbody>
+<tr><td>アルミ 13</td><td>2 で割る</td><td>4・0 ／4</td><td>1・1 ／4</td><td>144・0・0</td></tr>
+<tr><td>銅 29</td><td>3 で割る</td><td>4・3 ／10</td><td>0</td><td>64・48・32</td></tr>
+<tr><td>銀 47</td><td>3 で割る</td><td>8・2 ／10</td><td>4・3 ／10</td><td>128・16・0</td></tr>
+<tr><td>金 79</td><td>2×2 で割る</td><td>12・1 ／16</td><td>0</td><td>108・9・27</td></tr>
+<tr><td>対照 Ni 28</td><td>3 で割る</td><td>3・4 ／10</td><td>0</td><td>48・64・32</td></tr>
+<tr><td>対照 Zn 30</td><td>3 で割る</td><td>5・2 ／10</td><td>0</td><td>80・32・32</td></tr>
+<tr><td>対照 Pd 46</td><td>3 で割る</td><td>8・2 ／10</td><td>3・4 ／10</td><td>128・16・0</td></tr>
+<tr><td>対照 Pt 78</td><td>2×2 で割る</td><td>11・2 ／16</td><td>0</td><td>99・18・27</td></tr>
+</tbody></table></div>
+<p>原子一つを、一番外の枠の立方体一つとして、平面の立方格子に並べました。隣り合う立方体では A と B が入れ替わります（第10章：辺で倒れて隣へ移ると 1a↔1b）。銅と金は、どの立方体でも片方の向きだけが埋まり、隣とは向きが互い違いになります。銀は、どの立方体でも A と B が重なった星になります。</p>
+<p>枠の中の割り振りには、第7章の埋まる順序（頂→底→上）を席ひとつずつ入れました。第7章の小三角形と同じく、枠の小さな正四面体一つに席を二つ持たせます。周期の三角形の行 r の席は、頂点から数えた層 r−1 の空いた席に入り、満ちたら次の深い層へ続きます。層の中では、まずすべての正四面体の1つ目の席、次に2つ目の席の順に埋めます（第7章の行が A を全部、次に B を全部埋めるのと同じ）。この並べ方で、原子番号が一つ違えば、どの元素も必ず状態が違います。行と層の対応は、こちらで決めたものです。濃い面は席が二つとも埋まって閉じた正四面体、薄い面は席が一つだけの正四面体、細い線だけのものは空の正四面体です。内側の周期の枠（H/He、Li〜Ar）は埋まって閉じているので、ここでは描いていません。ドラッグで回せます。「真上から」で、立方格子を上から見た形に切り替わります。</p>
+</div>
+<script>
+(function(){
+// ---- 整数の模型（「周期表を登る正四面体」の枠 ＋ 第7章の埋まる順序） ----
+function quot(m,n){let s=0,q=0;while(s<n){s+=m;q++;}return q;}
+const sq=(m,x)=>x<0?-quot(m,-x):quot(m,x);
+function splitLv(P,m){const d=[1,2,3].map(k=>P[k].map((x,i)=>sq(m,x-P[0][i])));
+  const at=(a,b,c)=>P[0].map((x,i)=>x+a*d[0][i]+b*d[1][i]+c*d[2][i]);const out=[];
+  for(let a=0;a<m;a++)for(let b=0;a+b<m;b++)for(let c=0;a+b+c<m;c++)out.push([[at(a,b,c),at(a+1,b,c),at(a,b+1,c),at(a,b,c+1)],a+b+c]);return out;}
+const L=12, BIG_A=[[L,0,0],[0,L,0],[0,0,L],[L,L,L]], BIG_B=[[0,0,0],[L,L,0],[L,0,L],[0,L,L]];
+const SIZES=[1,2,2,3,3,4,4], Z0={1:0,2:2,3:10,4:18,5:36,6:54,7:86}, SPLIT={2:[2],3:[2],4:[3],5:[3],6:[2,2],7:[2,2]};
+const mul=(a,b)=>{let s=0;for(let i=0;i<b;i++)s+=a;return s;};
+function period(Z){let p=1;for(const k in Z0)if(Z0[k]<Z)p=+k;return p;}
+function tetsL(p,isB){let T=[[isB?BIG_B:BIG_A,0]];for(const m of SPLIT[p])T=T.flatMap(([P,lv])=>splitLv(P,m).map(([q,l2])=>[q,mul(lv,m)+l2]));return T;}
+function rowsFilled(Z,p){const t=SIZES[p-1],f={};for(let r=1;r<=t;r++)f[r]=0;let k=Z0[p];const rows=[1];for(let r=t;r>1;r--)rows.push(r);
+  for(const r of rows)for(let s=0;s<2*(2*r-1);s++){k++;if(k<=Z)f[r]++;}return f;}
+function fill(Z,p,isB){ // 正四面体一つに席二つ。層ごとに1つ目の席を全部、次に2つ目の席。行 r は層 r−1 から、満ちたら深い層へ。行の順は 頂→底→上
+  const TL=tetsL(p,isB),t=SIZES[p-1],lv={};TL.forEach(([P,l],k)=>{(lv[l]=lv[l]||[]).push(k);});
+  const slots={};for(const l in lv)slots[l]=lv[l].map(k=>[k,0]).concat(lv[l].map(k=>[k,1]));
+  const used=new Set(),st=TL.map(()=>0);let z=Z0[p];const rows=[1];for(let r=t;r>1;r--)rows.push(r);
+  for(const r of rows){let need=2*(2*r-1),l=r-1;
+    while(need>0&&slots[l]){for(const s of slots[l]){if(need===0)break;const key=s[0]+","+s[1];if(used.has(key))continue;used.add(key);z++;need--;if(z<=Z)st[s[0]]++;}l++;}}
+  return {T:TL.map(x=>x[0]),st};}
+function frameOf(Z){const p=period(Z),a=(p%2===0)?p:p-1,b=a+1;
+  const A=fill(p===a?Z:Z0[b],a,false);
+  const B=(p===b)?fill(Z,b,true):{T:tetsL(b,true).map(x=>x[0]),st:tetsL(b,true).map(()=>0)};
+  return {p,A,B,split:["","2 で割る","2 で割る","3 で割る","3 で割る","2×2 で割る","2×2 で割る"][p-1]};}
+function topCount(F){const full=new Set(),half=new Set();for(const S of [F.A,F.B])S.T.forEach((P,k)=>{const s=S.st[k];if(!s)return;
+  const xs=P.map(v=>v[0]),ys=P.map(v=>v[1]);for(let x=Math.min(...xs);x<Math.max(...xs);x++)for(let y=Math.min(...ys);y<Math.max(...ys);y++)(s===2?full:half).add(x+","+y);});
+  for(const k of full)half.delete(k);return [full.size,half.size,mul(L,L)-full.size-half.size];}
+const NAME={13:"アルミ Al",28:"ニッケル Ni",29:"銅 Cu",30:"亜鉛 Zn",46:"パラジウム Pd",47:"銀 Ag",78:"白金 Pt",79:"金 Au"};
+// ---- 表示（回転・透視は観察者側） ----
+const cv=document.getElementById("cv"),g=cv.getContext("2d");
+let Z=29,rot=true,yaw=0.5,pitch=0.55;const NX=3,NY=3;
+const COL={A:[47,111,143],B:[176,101,42]};
+function draw(){
+  const F=frameOf(Z);
+  const ctr=[NX*L/2,NY*L/2,L/2];const sc=Math.min(cv.width,cv.height)/(NX*L)*0.62;
+  const cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
+  // 立方格子：x,y が床、z が上（枠の中の座標 [0,L]^3 の 2 番目の軸を上に）
+  const pr=q=>{const x=q[0]-ctr[0],y=q[1]-ctr[1],z=q[2]-ctr[2];const X=x*cy-y*sy,Y=x*sy+y*cy;return[cv.width/2+X*sc,cv.height/2-(z*cp+Y*sp)*sc,Y*cp-z*sp];};
+  const items=[];
+  for(let i=0;i<NX;i++)for(let j=0;j<NY;j++){
+    const mir=(i+j)%2===1, off=[i*L,j*L,0];
+    const put=(P)=>P.map(v=>[v[0]+off[0],v[1]+off[1],v[2]+off[2]]);
+    const mirP=P=>P.map(v=>[L-v[0],v[1],v[2]]);   // x の鏡映で A と B が入れ替わる
+    const sides=[[F.A,"A"],[F.B,"B"]];
+    for(const [Sd,s] of sides){Sd.T.forEach((P0,k)=>{const stt=Sd.st[k],lit=stt>0;let P=mir?mirP(P0):P0;P=put(P);const V=P.map(pr);
+      const side=mir?(s==="A"?"B":"A"):s;const c=COL[side];
+      if(lit)for(const f of [[0,1,2],[0,1,3],[0,2,3],[1,2,3]]){
+        const o=[0,1,2,3].find(t=>!f.includes(t));
+        const a=P[f[0]],b=P[f[1]],d=P[f[2]];const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],w=[d[0]-a[0],d[1]-a[1],d[2]-a[2]];
+        let nn=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];const oo=[P[o][0]-a[0],P[o][1]-a[1],P[o][2]-a[2]];
+        if(nn[0]*oo[0]+nn[1]*oo[1]+nn[2]*oo[2]>0)nn=nn.map(x=>-x);const Ld=[0.3,-0.4,0.86],nl=Math.hypot(...nn);
+        const sh=0.55+0.45*Math.max(0,(nn[0]*Ld[0]+nn[1]*Ld[1]+nn[2]*Ld[2])/nl);
+        items.push({k:"f",z:(V[f[0]][2]+V[f[1]][2]+V[f[2]][2])/3,P:f.map(t=>V[t]),c:`rgba(${c.map(x=>Math.round(x*sh)).join(",")},${stt===2?0.7:0.22})`});}
+      for(const [x,y] of [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]])items.push({k:"l",z:(V[x][2]+V[y][2])/2-0.01,P:[V[x],V[y]],c:`rgba(${c.join(",")},${lit?0.95:0.22})`,w:lit?1.4:0.8});});}
+    // 立方体の枠
+    const C8=[];for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let d=0;d<2;d++)C8.push([a*L,b*L,d*L]);
+    const CE=[];for(let x=0;x<8;x++)for(let y=x+1;y<8;y++){const p=C8[x],q=C8[y];if(Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])+Math.abs(p[2]-q[2])===L)CE.push([x,y]);}
+    for(const [x,y] of CE){const A=pr(put([C8[x]])[0]),B=pr(put([C8[y]])[0]);items.push({k:"l",z:(A[2]+B[2])/2+0.02,P:[A,B],c:"rgba(150,160,156,0.8)",w:1});}
+  }
+  items.sort((a,b)=>b.z-a.z);
+  g.clearRect(0,0,cv.width,cv.height);
+  for(const it of items){g.beginPath();g.moveTo(it.P[0][0],it.P[0][1]);for(let t=1;t<it.P.length;t++)g.lineTo(it.P[t][0],it.P[t][1]);
+    if(it.k==="f"){g.closePath();g.fillStyle=it.c;g.fill();}else{g.strokeStyle=it.c;g.lineWidth=it.w;g.stroke();}}
+  
+  const cA=[F.A.st.filter(s=>s===2).length,F.A.st.filter(s=>s===1).length],cB=[F.B.st.filter(s=>s===2).length,F.B.st.filter(s=>s===1).length],tc=topCount(F);
+  document.getElementById("info").textContent=`${NAME[Z]}：一番外の枠は「${F.split}」段。A の側 閉じた${cA[0]}・席一つ${cA[1]}／${F.A.T.length}、B の側 閉じた${cB[0]}・席一つ${cB[1]}／${F.B.T.length}。真上から 閉じた${tc[0]}・席一つ${tc[1]}・すき間${tc[2]}（/144）。`;
+}
+function loop(){if(rot)yaw+=0.004;draw();requestAnimationFrame(loop);}
+document.querySelectorAll("button[data-z]").forEach(b=>b.onclick=()=>{Z=+b.dataset.z;document.querySelectorAll("button[data-z]").forEach(x=>x.classList.toggle("on",x===b));});
+document.getElementById("top").onclick=function(){const on=!this.classList.contains("on");this.classList.toggle("on",on);pitch=on?Math.PI/2:0.55;if(on){rot=false;yaw=0;document.getElementById("rot").classList.remove("on");}};
+document.getElementById("rot").onclick=function(){rot=!rot;this.classList.toggle("on",rot);};
+let drag=null;cv.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY,yaw,pitch];});
+window.addEventListener("pointerup",()=>drag=null);
+window.addEventListener("pointermove",e=>{if(!drag)return;yaw=drag[2]+(e.clientX-drag[0])*0.01;pitch=Math.max(0.05,Math.min(1.45,drag[3]+(e.clientY-drag[1])*0.01));});
+loop();
+})();
+</script>
+</body>
+</html>
