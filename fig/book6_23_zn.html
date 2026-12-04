@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図23-2：残渣 zn は伸びる側と縮む側に交互に寄る</title><style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap"><h1>図23-2：残渣 z<sub>n</sub> は伸びる側と縮む側に交互に寄る</h1><canvas id="c" width="900" height="560"></canvas><div class="ctl"><button id="pp">一時停止</button><label>速さ <input id="sp" type="range" min="1" max="30" value="3"></label><span id="st"></span></div>
+<div class="ex">
+<p>1+z<sub>n</sub> ＝ F<sub>n+1</sub>/(F<sub>n</sub>·φ) を段 n ごとに打ちます。上半分が波長の伸びる側（z&gt;0）、下半分が縮む側（z&lt;0）です。縦は |z| の桁で、中央の線に近いほど小さな z です。中央の線は表示の下限 |z|＝10<sup>−9</sup> で、z＝0（ノード）はそのさらに先にあります。</p>
+<p>点は上下に交互に現れ、段ごとに約 1/φ² ずつ中央へ寄りますが、0 にはなりません。|z| が 10<sup>−2</sup>・10<sup>−3</sup>・10<sup>−4</sup> を下回るのは、6 段・8 段・10 段です（この境目は整数の比較で決めています）。</p>
+<p>点の位置は表示のための値です。</p>
+</div>
+<script>
+const F=[0,1];for(let i=0;i<40;i++)F.push(F[F.length-1]+F[F.length-2]);
+const PHI=(1+Math.sqrt(5))/2,c=document.getElementById('c'),x=c.getContext('2d');
+const NMAX=20,L=70,R=870,MID=280,K=29;
+let acc=0,frame=0,run=true;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+function loop(){if(run){acc+=+document.getElementById('sp').value;while(acc>=60){acc-=60;frame++;}}draw();requestAnimationFrame(loop);}
+const X=n=>L+(n-1)*(R-L)/(NMAX-1), Y=z=>MID-Math.sign(z)*(9+Math.log10(Math.abs(z)))*K;
+function draw(){
+ const shown=frame%(NMAX+5)+1;
+ x.clearRect(0,0,900,560);
+ x.font='13px monospace';
+ for(const e of [2,3,4]){for(const s of [1,-1]){const y=MID-s*(9-e)*K;x.strokeStyle='#e0d6c2';x.setLineDash([3,5]);x.beginPath();x.moveTo(L-10,y);x.lineTo(R+10,y);x.stroke();x.setLineDash([]);x.fillStyle='#998';x.textAlign='right';x.fillText((s>0?'+':'−')+'10⁻'+'⁰¹²³⁴'[e],L-14,y+4);}}
+ x.strokeStyle='#222';x.lineWidth=1.5;x.beginPath();x.moveTo(L-10,MID);x.lineTo(R+10,MID);x.stroke();x.lineWidth=1;
+ x.fillStyle='#555';x.textAlign='left';x.fillText('伸びる側（z>0）',L,22);x.fillText('縮む側（z<0）',L+30,548);x.textAlign='right';x.fillText('中央の線：|z|＝10⁻⁹（表示の下限）',R,22);
+ let px=null,py=null;
+ for(let n=1;n<=Math.min(shown,NMAX);n++){
+  const z=F[n+1]/(F[n]*PHI)-1,xx=X(n),yy=Y(z);
+  if(px!==null){x.strokeStyle='#e8a0a0';x.beginPath();x.moveTo(px,py);x.lineTo(xx,yy);x.stroke();}
+  x.fillStyle=z>0?'#c33':'#3366bb';x.beginPath();x.arc(xx,yy,5,0,7);x.fill();
+  x.fillStyle='#777';x.textAlign='center';x.fillText(n,xx,MID+(z>0?18:-10));
+  px=xx;py=yy;
+ }
+ const n=Math.min(shown,NMAX),z=F[n+1]/(F[n]*PHI)-1;
+ document.getElementById('st').textContent='段 '+n+'　z = '+z.toExponential(3);
+}
+loop();
+</script></div></body></html>

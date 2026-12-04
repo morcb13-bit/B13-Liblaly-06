@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図24-2：光円錐と放物面 ── 光は円錐の上を進み、電子は放物面に落ちる</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図24-2：光円錐と放物面 ── 光は円錐の上を進み、電子は放物面に落ちる</h1>
+<canvas id="c" width="900" height="680"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><label>速さ <input id="sp" type="range" min="1" max="30" value="5"></label><label>回転 <input id="rt" type="checkbox" checked></label><span id="st"></span></div>
+<div class="ex">
+<p>縦が時間 t、横の二方向が空間です。灰色の網が光円錐 t ＝ r（r は中心からの距離）、緑の網が放物面 t ＝ (r²＋1)/2 です。放物面は光円錐の内側にあり、r ＝ 1 の輪（金色）でだけ光円錐に触れます。放物面を縦に切った断面は、どれも放物線です。</p>
+<p>青い点は光です。光円錐の母線（円錐の上のまっすぐな線）に沿って進み、そのまわりを一歩ごとに c ＝ −4/3 の角（131.8°）で回ります。回転は何歩進んでも閉じず、放物面には金色の輪で一度触れるだけで、乗りません。</p>
+<p>赤い点は電子です。一歩ごとに向きを裏返す c ＝ −2 の一歩で、横の位置が u ＝ 1, −2, 3, −4, … と一直線に積もり、毎歩、放物面の上に乗ります。横の位置が一歩ずつ伸びると、放物面の上の時間 t ＝ (u²＋1)/2 は u の二乗で伸びます。</p>
+<p>c の値と電子の列 u は第24章の検定（ch24_floor.py）の値です。放物面の置き方 t ＝ (r²＋1)/2 は、光円錐に輪で触れる放物面として選んだ見立ての図で、検定したものではありません。点の位置は表示のための値です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let ang=0.6,frame=0,acc=0,run=true;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+const EL=0.35,S=68,CX=450,CY=640;
+function P(X,Y,T){ // 観察者側の表示：回転して斜めから見る
+ const ca=Math.cos(ang),sa=Math.sin(ang);
+ const xr=X*ca-Y*sa, yr=X*sa+Y*ca;
+ return [CX+xr*S, CY-T*S*0.95+yr*S*EL, yr];
+}
+function line(pts,col,w){x.strokeStyle=col;x.lineWidth=w||1;x.beginPath();pts.forEach((p,i)=>{const q=P(...p);i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]);});x.stroke();x.lineWidth=1;}
+const TMAX=5.6;
+// 電子の列（整数）：u(n+1) = -2u(n) - u(n-1)
+const U=[0,1];for(let n=1;n<8;n++)U.push(-2*U[n]-U[n-1]);
+function draw(){
+ x.clearRect(0,0,900,680);
+ // 光円錐
+ for(let k=0;k<24;k++){const a=k*Math.PI/12;line([[0,0,0],[TMAX*Math.cos(a),TMAX*Math.sin(a),TMAX]],'#d6d0c4');}
+ for(const t of [1,2,3,4,5]){const pts=[];for(let k=0;k<=72;k++){const a=k*Math.PI/36;pts.push([t*Math.cos(a),t*Math.sin(a),t]);}line(pts,'#d6d0c4');}
+ // 放物面 t=(r^2+1)/2
+ for(let k=0;k<24;k++){const a=k*Math.PI/12,pts=[];for(let r=0;r<=3.2;r+=0.1)pts.push([r*Math.cos(a),r*Math.sin(a),(r*r+1)/2]);line(pts,'rgba(60,150,90,0.35)');}
+ for(const r of [0.5,1.5,2,2.5,3]){const pts=[];for(let k=0;k<=72;k++){const a=k*Math.PI/36;pts.push([r*Math.cos(a),r*Math.sin(a),(r*r+1)/2]);}line(pts,'rgba(60,150,90,0.35)');}
+ {const pts=[];for(let k=0;k<=72;k++){const a=k*Math.PI/36;pts.push([Math.cos(a),Math.sin(a),1]);}line(pts,'#c9a227',3);}
+ // 時間軸
+ line([[0,0,0],[0,0,TMAX+0.3]],'#888');let q=P(0,0,TMAX+0.45);x.fillStyle='#555';x.font='14px sans-serif';x.fillText('t（時間）',q[0]+6,q[1]);
+ // 光：母線 (s,0,s) に沿って進み、まわりを c=-4/3 の角で回る
+ const th=Math.acos(-2/3),steps=Math.min(Math.floor(frame/2),40);
+ const ph=[];for(let n=0;n<=steps;n++){const s=n*TMAX/40,rad=0.18;
+  // 母線に垂直な二方向 e1=(1,0,-1)/√2, e2=(0,1,0)
+  const e1=[1/Math.SQRT2,0,-1/Math.SQRT2];ph.push([s+rad*Math.cos(n*th)*e1[0],rad*Math.sin(n*th),s+rad*Math.cos(n*th)*e1[2]]);}
+ line([[0,0,0],[TMAX,0,TMAX]],'rgba(51,102,187,0.35)',2);
+ line(ph,'#3366bb',1.5);ph.forEach(p=>{const q=P(...p);x.fillStyle='#3366bb';x.beginPath();x.arc(q[0],q[1],3,0,7);x.fill();});
+ // 電子：横位置 u を y 方向に、t=(u^2+1)/2 の放物面の上
+ const ne=Math.min(Math.floor(frame/10)+1,U.length-2);
+ const ep=[];for(let n=1;n<=ne;n++){const u=U[n]*0.42;ep.push([0,u,(u*u+1)/2]);}
+ {const pts=[];for(let u=-3.2;u<=3.2;u+=0.05)pts.push([0,u,(u*u+1)/2]);line(pts,'rgba(204,51,51,0.45)',2);}
+ line(ep,'rgba(204,51,51,0.6)',1);
+ ep.forEach((p,i)=>{const q=P(...p);x.fillStyle='#c33';x.beginPath();x.arc(q[0],q[1],5,0,7);x.fill();x.fillStyle='#733';x.font='12px monospace';x.fillText('u='+U[i+1],q[0]+7,q[1]-6);});
+ // 凡例
+ x.font='14px sans-serif';x.fillStyle='#3366bb';x.fillText('● 光：円錐の母線に沿って回り続ける（c＝−4/3）',20,26);
+ x.fillStyle='#c33';x.fillText('● 電子：放物面の上に毎歩乗る（c＝−2）',20,48);
+ x.fillStyle='#2f7a4c';x.fillText('緑：放物面 t＝(r²＋1)/2',20,70);x.fillStyle='#a8861c';x.fillText('金：光円錐と放物面が触れる輪',20,92);
+ document.getElementById('st').textContent='光 '+steps+' 歩　電子 '+ne+' 歩（u＝'+U[ne]+'）';
+}
+function loop(){if(run){acc+=+document.getElementById('sp').value;while(acc>=60){acc-=60;frame++;if(frame>110)frame=0;}}
+ if(document.getElementById('rt').checked&&run)ang+=0.004;draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>

@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図26-2：立方体の中の陽子と中性子 ── 辺を分け合う二つの核子</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:radial-gradient(circle at 50% 45%,#fffdf8,#efe9dc);border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図26-2：立方体の中の陽子と中性子 ── 辺を分け合う二つの核子</h1>
+<canvas id="c" width="900" height="640"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><button id="nx">次の組へ</button><label>回転 <input id="sp" type="range" min="0" max="30" value="8"></label><span id="st"></span></div>
+<div class="ex">
+<p>正十六胞体の 8 頂点（±e1〜±e4）を、第17章と同じ向きで 3 次元に写すと、立方体の 8 つの角になります。＋の頂点（u と ν）は一つの正四面体（1a）、−の頂点（d と e）はもう一つの正四面体（1b）に分かれます。玉の色はクオークの色（r, g, b）、明るい玉が u、暗い玉が d です。</p>
+<p>赤い膜が陽子（u が二つ）、青い膜が中性子（u が一つ）で、どちらも三つのクオークを角に持つ三角形です。二つの核子は、太い線の辺の上の二つのクオークを分け合ってつながっています。辺を分け合えるのは陽子と中性子の組だけで、6 通りあります（「次の組へ」で切り替わります）。</p>
+<p>金色の点線は、二つの核子がまたいでいる同じ色の軸の両端（u と d）で、立方体の中心を通ります。この章の検定（ch26_nucleon.py）の組をそのまま描いています。玉の陰影と回転は表示のための値です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const B3=[[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]];
+const V=[];for(let i=0;i<4;i++)for(const s of [1,-1])V.push({i,s,p:B3[i].map(v=>v*s)});
+const nm=v=>v.i===0?(v.s>0?'ν':'e'):(v.s>0?'u':'d');
+const COL=[['#bbbbbb','#666666'],['#ff6b6b','#a31f1f'],['#5fcf7a','#1f7a3a'],['#6b9bff','#1f3fa3']];
+const key=v=>v.i+','+v.s;
+const faces=[];for(const s1 of [1,-1])for(const s2 of [1,-1])for(const s3 of [1,-1])faces.push([[1,s1],[2,s2],[3,s3]].map(([i,s])=>V.find(v=>v.i===i&&v.s===s)));
+const P=faces.filter(f=>f.filter(v=>v.s>0).length===2),N=faces.filter(f=>f.filter(v=>v.s>0).length===1);
+const share=(A,B)=>A.filter(a=>B.some(b=>key(a)===key(b)));
+const PN=[];for(const a of P)for(const b of N)if(share(a,b).length===2)PN.push([a,b]);
+let k=0,frame=0,acc=0,run=true,ay=0.5,ax=0.42;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+document.getElementById('nx').onclick=()=>{k=(k+1)%PN.length;frame=0;};
+const S=150,CX=450,CY=320;
+function rot(p){const [X,Y,Z]=p;const c1=Math.cos(ay),s1=Math.sin(ay);let x1=X*c1+Z*s1,z1=-X*s1+Z*c1;const c2=Math.cos(ax),s2=Math.sin(ax);let y1=Y*c2-z1*s2,z2=Y*s2+z1*c2;return [x1,y1,z2];}
+function pr(p){const r=rot(p),f=4.2/(4.2+r[2]);return [CX+r[0]*S*f,CY-r[1]*S*f,r[2],f];}
+function poly(pts,fill,stroke){x.beginPath();pts.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.fillStyle=fill;x.fill();if(stroke){x.strokeStyle=stroke;x.lineWidth=2;x.stroke();x.lineWidth=1;}}
+function ball(q,r,cLight,cDark,label){const g=x.createRadialGradient(q[0]-r*0.35,q[1]-r*0.35,r*0.15,q[0],q[1],r);g.addColorStop(0,'#ffffff');g.addColorStop(0.25,cLight);g.addColorStop(1,cDark);x.fillStyle=g;x.beginPath();x.arc(q[0],q[1],r,0,7);x.fill();
+ x.fillStyle='#fff';x.font='bold '+Math.round(r*0.8)+'px sans-serif';x.textAlign='center';x.fillText(label,q[0],q[1]+r*0.28);}
+function bag(f,col){ // 核子の膜：三角形の重心の周りの半透明の球
+ const cen=[0,1,2].map(j=>(f[0].p[j]+f[1].p[j]+f[2].p[j])/3),q=pr(cen);
+ const rad=1.05*S*q[3];const g=x.createRadialGradient(q[0]-rad*0.3,q[1]-rad*0.3,rad*0.1,q[0],q[1],rad);
+ g.addColorStop(0,col+'40');g.addColorStop(0.7,col+'22');g.addColorStop(1,col+'00');x.fillStyle=g;x.beginPath();x.arc(q[0],q[1],rad,0,7);x.fill();}
+function draw(){
+ const [p,n]=PN[k],com=share(p,n);
+ x.clearRect(0,0,900,640);
+ // 立方体の枠
+ const E=[];for(let a=0;a<8;a++)for(let b=a+1;b<8;b++){const d=V[a].p.map((v,j)=>Math.abs(v-V[b].p[j])).reduce((s,v)=>s+v,0);if(d===2)E.push([V[a],V[b]]);}
+ x.strokeStyle='#cfc6b4';E.forEach(([a,b])=>{const A=pr(a.p),B=pr(b.p);x.beginPath();x.moveTo(A[0],A[1]);x.lineTo(B[0],B[1]);x.stroke();});
+ bag(p,'#e03030');bag(n,'#3060e0');
+ poly(p.map(v=>pr(v.p)),'rgba(220,50,50,0.22)','#c33');poly(n.map(v=>pr(v.p)),'rgba(50,90,220,0.22)','#3366bb');
+ // 共有の辺
+ const A=pr(com[0].p),Bq=pr(com[1].p);x.strokeStyle='#222';x.lineWidth=6;x.beginPath();x.moveTo(A[0],A[1]);x.lineTo(Bq[0],Bq[1]);x.stroke();x.lineWidth=1;
+ // 軸の両端
+ const oth=[...p,...n].filter(v=>!com.some(c=>key(c)===key(v)));const O1=pr(oth[0].p),O2=pr(oth[1].p);
+ x.strokeStyle='#c9a227';x.lineWidth=3;x.setLineDash([8,6]);x.beginPath();x.moveTo(O1[0],O1[1]);x.lineTo(O2[0],O2[1]);x.stroke();x.setLineDash([]);x.lineWidth=1;
+ // 玉（奥から）
+ const used=new Set([...p,...n].map(key));
+ V.map(v=>({v,q:pr(v.p)})).sort((a,b)=>b.q[2]-a.q[2]).forEach(({v,q})=>{const on=used.has(key(v));const r=(on?30:16)*q[3];
+  x.globalAlpha=on?1:0.35;ball(q,r,COL[v.i][0],COL[v.i][1],nm(v));x.globalAlpha=1;});
+ x.textAlign='left';x.font='15px sans-serif';x.fillStyle='#c33';x.fillText('陽子 '+p.map(v=>nm(v)+'rgb'[v.i-1]).join(' '),20,30);
+ x.fillStyle='#3366bb';x.fillText('中性子 '+n.map(v=>nm(v)+'rgb'[v.i-1]).join(' '),20,54);
+ x.fillStyle='#222';x.fillText('分け合う辺 '+com.map(v=>nm(v)+'rgb'[v.i-1]).join('–'),20,78);
+ x.fillStyle='#a8861c';x.fillText('またぐ軸の両端 '+oth.map(v=>nm(v)+'rgb'[v.i-1]).join('・'),20,102);
+ x.fillStyle='#2a8a5a';x.fillText('13 の席：陽子 2（2H）× 中性子 4（4H）＝ 8（H）',20,620);
+ document.getElementById('st').textContent='組 '+(k+1)+' / 6';
+}
+function loop(){if(run){ay+=0.0006*document.getElementById('sp').value;acc++;if(acc>420){acc=0;k=(k+1)%PN.length;}}draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>

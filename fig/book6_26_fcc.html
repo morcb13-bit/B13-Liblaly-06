@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図26-3：クオークのギャスケットは面心立方に並ぶ</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:radial-gradient(circle at 50% 45%,#fffdf8,#efe9dc);border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図26-3：クオークのギャスケットは面心立方に並ぶ</h1>
+<canvas id="c" width="900" height="560"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><button id="md">型を全部そろえる（対照）</button><label>回転 <input id="sp" type="range" min="0" max="30" value="8"></label><span id="st"></span></div>
+<div class="ex">
+<p>立方体を 2×2×2 の升に分け、それぞれの升にクオークのギャスケット（正四面体）を一つずつ置きます。型（1a・1b）は升の偶奇で交互にします（第16章の「型＝網＋升の偶奇」）。赤が 1a、青が 1b です。</p>
+<p>赤の 4 個は大きな正四面体の 1 段のギャスケット、青の 4 個は向きの逆な大きな正四面体の 1 段のギャスケットになり、二つが組んで星型八面体になります。8 個の正四面体の頂点を合わせると、立方体の角 8 点（白い玉）と、六つの面の中心 6 点（金の玉）の 14 点だけになります。面の中心の点は、4 個の正四面体が分け合っています。この 14 点は、銅・銀・金・アルミの結晶と同じ面心立方格子の単位胞です。</p>
+<p>「型を全部そろえる」を押すと対照になります。型を交互にしないと、点は 23 個に増え、立方体の中心にも点が入って、面心立方にはなりません。点の数と分け合いの数は quark_fcc.py の整数の結果です。陰影と回転は表示のための値です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let run=true,same=false,ay=0.6,ax=0.45;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+document.getElementById('md').onclick=e=>{same=!same;e.target.textContent=same?'型を交互に戻す':'型を全部そろえる（対照）';};
+const S=125,CX=450,CY=290;
+function rot(p){const X=p[0]-1,Y=p[1]-1,Z=p[2]-1;const c1=Math.cos(ay),s1=Math.sin(ay);let x1=X*c1+Z*s1,z1=-X*s1+Z*c1;const c2=Math.cos(ax),s2=Math.sin(ax);return [x1,Y*c2-z1*s2,Y*s2+z1*c2];}
+function pr(p){const r=rot(p),f=5/(5+r[2]);return [CX+r[0]*S*f,CY-r[1]*S*f,r[2],f];}
+function tets(){const T=[];for(let ox=0;ox<2;ox++)for(let oy=0;oy<2;oy++)for(let oz=0;oz<2;oz++){const par=same?0:(ox+oy+oz)%2;const v=[];
+ for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let cc=0;cc<2;cc++)if((a+b+cc+par)%2===0)v.push([ox+a,oy+b,oz+cc]);T.push({v,par});}return T;}
+function ball(q,r,c1,c2){const g=x.createRadialGradient(q[0]-r*0.35,q[1]-r*0.35,r*0.15,q[0],q[1],r);g.addColorStop(0,'#fff');g.addColorStop(0.3,c1);g.addColorStop(1,c2);x.fillStyle=g;x.beginPath();x.arc(q[0],q[1],r,0,7);x.fill();}
+function draw(){
+ x.clearRect(0,0,900,560);
+ // 立方体の枠と升
+ x.strokeStyle='#d8d0bf';for(let i=0;i<=2;i++)for(let j=0;j<=2;j++){for(const [A,B] of [[[i,j,0],[i,j,2]],[[i,0,j],[i,2,j]],[[0,i,j],[2,i,j]]]){const a=pr(A),b=pr(B);x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();}}
+ const T=tets();const faces=[];
+ T.forEach(t=>{const v=t.v;[[0,1,2],[0,1,3],[0,2,3],[1,2,3]].forEach(f=>{const q=f.map(i=>pr(v[i]));faces.push({q,z:(q[0][2]+q[1][2]+q[2][2])/3,par:t.par});});});
+ faces.sort((a,b)=>b.z-a.z).forEach(f=>{x.beginPath();f.q.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();
+  x.fillStyle=f.par?'rgba(60,100,220,0.16)':'rgba(220,60,60,0.16)';x.fill();x.strokeStyle=f.par?'rgba(40,70,180,0.7)':'rgba(180,40,40,0.7)';x.stroke();});
+ const cnt={};T.forEach(t=>t.v.forEach(p=>{const k=p.join(',');cnt[k]=(cnt[k]||0)+1;}));
+ const pts=Object.keys(cnt).map(k=>({p:k.split(',').map(Number),n:cnt[k]}));
+ pts.map(o=>({...o,q:pr(o.p)})).sort((a,b)=>b.q[2]-a.q[2]).forEach(o=>{const isCorner=o.p.every(v=>v!==1),isBody=o.p.every(v=>v===1);
+  const r=(o.n>=4?15:10)*o.q[3];ball(o.q,r,isBody?'#c33':(isCorner?'#e8e4dc':'#e6c35c'),isBody?'#711':(isCorner?'#8a857a':'#9a7412'));
+  if(o.n>1){x.fillStyle='#333';x.font='12px sans-serif';x.textAlign='center';x.fillText('×'+o.n,o.q[0],o.q[1]-r-4);}});
+ x.textAlign='left';x.font='15px sans-serif';x.fillStyle='#333';
+ x.fillText((same?'対照：型を全部 1a にそろえた':'型を升の偶奇で交互（1a 赤・1b 青）'),20,30);
+ const nc=pts.filter(o=>o.p.every(v=>v!==1)).length,nf=pts.filter(o=>{const s=[...o.p].sort().join('');return s==='011'||s==='112';}).length,nb=pts.filter(o=>o.p.every(v=>v===1)).length;
+ x.fillText('点 '+pts.length+'　角 '+nc+'　面の中心 '+nf+'　体の中心 '+nb,20,54);
+ x.fillStyle=same?'#c33':'#2a8a5a';x.fillText(same?'面心立方にならない':'角 8 ＋ 面の中心 6 ＝ 面心立方格子の単位胞',20,78);
+ document.getElementById('st').textContent=same?'対照':'交互';
+}
+function loop(){if(run)ay+=0.0006*document.getElementById('sp').value;draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図25-1：観察者が一歩進むと、殻は残り、放物線は向きを変える</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図25-1：観察者が一歩進むと、殻は残り、放物線は向きを変える</h1>
+<canvas id="c" width="900" height="640"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><label>速さ <input id="sp" type="range" min="1" max="30" value="4"></label><span id="st"></span></div>
+<div class="ex">
+<p>平面の整数の点に、Q(x, y) ＝ x² − xy − y² を置きます。金色の二本の線が Q ＝ 0（光円錐）で、傾きは無理数なので、原点のほかに整数の点を一つも通りません。灰色の曲線は Q ＝ ±1 の双曲線（質量のあるものの殻）です。</p>
+<p>観察者の一歩は、整数の行列 B ＝ [[2,1],[1,1]] です。B で写しても、殻の値 Q は変わりません。殻の上の点は、殻の上を動くだけです。</p>
+<p>赤い点の列は、放物線 y ＝ x² の上の整数の点を B で k 回写したものです。どの k でも放物線のままですが、式は毎回変わり、軸（赤い矢印）は (1,1)、(3,2)、(8,5)、… と Q ＝ −1 の殻の上を動きながら、光円錐の向きに近づきます。光円錐には届きません。</p>
+<p>点はすべて整数の行列で写した整数の点です（第25章の検定 ch25_observer.py）。線と画面の位置は表示のための値です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const PHI=(1+Math.sqrt(5))/2;
+let frame=0,acc=0,run=true;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+const CX=450,CY=330,S=40;
+const X=v=>CX+v*S, Y=v=>CY-v*S;
+const B=[[2n,1n],[1n,1n]];
+function mul(A,D){return [[A[0][0]*D[0][0]+A[0][1]*D[1][0],A[0][0]*D[0][1]+A[0][1]*D[1][1]],[A[1][0]*D[0][0]+A[1][1]*D[1][0],A[1][0]*D[0][1]+A[1][1]*D[1][1]]];}
+function pw(k){let M=[[1n,0n],[0n,1n]];for(let i=0;i<k;i++)M=mul(B,M);return M;}
+function ap(M,p){return [M[0][0]*p[0]+M[0][1]*p[1],M[1][0]*p[0]+M[1][1]*p[1]];}
+function draw(){
+ const k=Math.floor(frame/40)%4,M=pw(k);
+ x.clearRect(0,0,900,640);
+ // 格子
+ x.fillStyle='#ddd6c8';for(let i=-12;i<=12;i++)for(let j=-9;j<=9;j++){x.fillRect(X(i)-1,Y(j)-1,2,2);}
+ x.strokeStyle='#ccc';x.beginPath();x.moveTo(0,CY);x.lineTo(900,CY);x.moveTo(CX,0);x.lineTo(CX,640);x.stroke();
+ // 双曲線 Q=±1：x²−xy−y²=c → 方向 θ で r²=c/(cos²−cs−sin²)
+ for(const cval of [1,-1]){x.strokeStyle='#999';x.lineWidth=1.5;
+  for(const br of [0,1]){x.beginPath();let st=false;
+   for(let a=0;a<=Math.PI;a+=0.002){const t=a+br*Math.PI,cs=Math.cos(t),sn=Math.sin(t),den=cs*cs-cs*sn-sn*sn;
+    if(den*cval<=0.0005){st=false;continue;}const r=Math.sqrt(cval/den);if(r>30){st=false;continue;}
+    const px=X(r*cs),py=Y(r*sn);st?x.lineTo(px,py):x.moveTo(px,py);st=true;}
+   x.stroke();}}
+ x.lineWidth=1;
+ // 光円錐 Q=0：y = x/φ と y = −φ x
+ x.strokeStyle='#c9a227';x.lineWidth=2.5;
+ for(const m of [1/PHI,-PHI]){x.beginPath();x.moveTo(X(-25),Y(-25*m));x.lineTo(X(25),Y(25*m));x.stroke();}
+ x.lineWidth=1;
+ // 放物線の線（表示用）
+ {const m=[[Number(M[0][0]),Number(M[0][1])],[Number(M[1][0]),Number(M[1][1])]];x.strokeStyle='rgba(204,51,51,0.45)';x.lineWidth=1.5;x.beginPath();let st=false;
+  for(let t=-14;t<=14;t+=0.01){const px=m[0][0]*t+m[0][1]*t*t,py=m[1][0]*t+m[1][1]*t*t;if(Math.abs(px)>13||Math.abs(py)>10){st=false;continue;}st?x.lineTo(X(px),Y(py)):x.moveTo(X(px),Y(py));st=true;}
+  x.stroke();x.lineWidth=1;}
+ // 放物線の点（整数）
+ x.fillStyle='#c33';
+ for(let t=-14n;t<=14n;t++){const q=ap(M,[t,t*t]);const qx=Number(q[0]),qy=Number(q[1]);if(Math.abs(qx)<12&&Math.abs(qy)<9){x.beginPath();x.arc(X(qx),Y(qy),3.5,0,7);x.fill();}}
+ // 軸
+ const a=ap(M,[0n,1n]),ax=Number(a[0]),ay=Number(a[1]),L=Math.hypot(ax,ay),sc=7/L;
+ x.strokeStyle='#c33';x.lineWidth=3;x.beginPath();x.moveTo(X(0),Y(0));x.lineTo(X(ax*sc),Y(ay*sc));x.stroke();x.lineWidth=1;
+ x.fillStyle='#222';x.beginPath();if(Math.abs(ax)<12&&Math.abs(ay)<9){x.arc(X(ax),Y(ay),5,0,7);x.fill();}
+ x.font='15px sans-serif';x.fillStyle='#333';x.fillText('観察者の歩数 k ＝ '+k,20,30);
+ x.fillStyle='#c33';x.fillText('軸の向き ('+a[0]+', '+a[1]+')　Q ＝ '+(a[0]*a[0]-a[0]*a[1]-a[1]*a[1]),20,54);
+ x.fillStyle='#a8861c';x.fillText('金：光円錐 Q＝0',20,78);x.fillStyle='#777';x.fillText('灰：殻 Q＝±1',20,100);
+ document.getElementById('st').textContent='k＝'+k;
+}
+function loop(){if(run){acc+=+document.getElementById('sp').value;while(acc>=60){acc-=60;frame++;}}draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>

@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図23-1：φ を 1 とした列は、整数のノードに着地しない</title><style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap"><h1>図23-1：φ を 1 とした列は、整数のノードに着地しない</h1><canvas id="c" width="900" height="640"></canvas><div class="ctl"><button id="pp">一時停止</button><label>速さ <input id="sp" type="range" min="1" max="30" value="3"></label><span id="st"></span></div>
+<div class="ex">
+<p>行 n ごとに、真ん中の黒い点が整数のノード F<sub>n+1</sub>（2 と 3 から作れる側）、赤い点が φ を 1 とした列の F<sub>n</sub>·φ です。</p>
+<p>赤い点はノードの右と左に交互に現れ、段ごとに 1/φ ずつ近づきますが、ノードには乗りません。二つの差（残渣）を Z[φ] の元 (F<sub>n+1</sub>, −F<sub>n</sub>) と見ると、ノルム F<sub>n+1</sub>² − F<sub>n+1</sub>F<sub>n</sub> − F<sub>n</sub>² は整数の足し引きだけで ±1 になり、0 にはなりません（右端の欄）。</p>
+<p>点の位置は表示のための値です。ノルムの欄は整数で計算しています。</p>
+</div>
+<script>
+const F=[0,1];for(let i=0;i<40;i++)F.push(F[F.length-1]+F[F.length-2]);
+const PHI=(1+Math.sqrt(5))/2,c=document.getElementById('c'),x=c.getContext('2d');
+const ROWS=13,CX=430,U=240,TOP=48,DY=44;
+let acc=0,frame=0,run=true;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+function loop(){if(run){acc+=+document.getElementById('sp').value;while(acc>=60){acc-=60;frame++;}}draw();requestAnimationFrame(loop);}
+function draw(){
+ const shown=frame%(ROWS+4)+1;
+ x.clearRect(0,0,900,640);
+ x.strokeStyle='#bbb';x.setLineDash([4,4]);x.beginPath();x.moveTo(CX,24);x.lineTo(CX,TOP+DY*ROWS);x.stroke();x.setLineDash([]);
+ x.font='13px monospace';x.fillStyle='#666';x.textAlign='left';
+ x.fillText('n',14,28);x.fillText('φ の列',52,28);x.fillText('ノード',CX-24,20);x.fillText('残渣',712,28);x.fillText('ノルム',830,28);
+ for(let n=1;n<=Math.min(shown,ROWS);n++){
+  const y=TOP+DY*(n-1)+14, off=F[n]*PHI-F[n+1];
+  x.strokeStyle='#ddd';x.beginPath();x.moveTo(CX-U,y);x.lineTo(CX+U,y);x.stroke();
+  x.fillStyle='#222';x.beginPath();x.arc(CX,y,5,0,7);x.fill();
+  x.fillStyle='#c33';x.beginPath();x.arc(CX+off*U,y,4.5,0,7);x.fill();
+  x.strokeStyle='#c33';x.beginPath();x.moveTo(CX,y+9);x.lineTo(CX+off*U,y+9);x.stroke();
+  const N=F[n+1]*F[n+1]-F[n+1]*F[n]-F[n]*F[n];
+  x.fillStyle='#333';x.textAlign='left';
+  x.fillText(String(n).padStart(2,' '),10,y+4);
+  x.fillText(F[n]+'φ',52,y+4);
+  x.fillText(String(F[n+1]),CX+10,y-6);
+  x.fillStyle='#c33';x.fillText((off>0?'+':'')+off.toFixed(5),712,y+4);
+  x.fillStyle='#333';x.fillText(N>0?'+1':'−1',842,y+4);
+ }
+ document.getElementById('st').textContent='段 '+Math.min(shown,ROWS)+' / '+ROWS;
+}
+loop();
+</script></div></body></html>

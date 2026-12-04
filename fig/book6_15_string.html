@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>紐の三つの積み方 ― 先へ進む塔、一点のまわり、一辺のまわりの輪</title>
+<style>
+  :root{--bg:#f3f4f2;--panel:#fff;--ink:#1d2422;--line:#c9cfcc;--a:#2f6f8f;--b:#b0652a;--pin:#c0392b}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;line-height:1.7}
+  .wrap{max-width:760px;margin:0 auto;padding:12px;display:grid;gap:10px}
+  h1{font-size:1.2rem;margin:4px 0 0}
+  canvas{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:6px;display:block;touch-action:none}
+  .ctrl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem}
+  button{font:inherit;padding:4px 12px;border:1px solid var(--line);background:#fff;border-radius:4px;cursor:pointer}
+  button.on{background:#333;color:#fff;border-color:#333}
+  #info{font-size:.9rem;min-height:1.7em}
+  p{margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>紐の三つの積み方 ― 先へ進む塔、一点のまわり、一辺のまわりの輪</h1>
+<canvas id="cv" width="760" height="560" aria-label="正四面体を面で積む紐を、倒す頂点の古さを変えて三通りに積む図。いちばん古い頂点を倒すと塔、二番目なら一点のまわり、三番目なら一辺のまわりの輪になる"></canvas>
+<div class="ctrl">
+  <button id="play" class="on">再生</button>
+  <button id="step">一歩</button>
+  <button id="m0" class="on">塔</button>
+  <button id="m1">一点のまわり</button>
+  <button id="m2">一辺のまわり</button>
+  <label>速さ <input id="spd" type="range" min="1" max="5" value="2"></label>
+</div>
+<div id="info"></div>
+<p>正四面体の頂点を一つ選び、残る 3 頂点の面の向こうへ倒します。倒した正四面体は前の正四面体と面を共有します。倒すと鏡に映した形になるので、色は 1a（青）と 1b（橙）が交互に並びます。毎回同じ古さの頂点を倒すと、紐は三つの形に分かれます。</p>
+<p>いちばん古い頂点を倒し続けると、古い頂点が後ろに置いていかれ、紐は先へ進む塔（三重螺旋）になります。二番目に古い頂点を倒し続けると、いちばん古い頂点（赤）が残り続け、紐はその一点のまわりを巻きます。三番目に古い頂点を倒し続けると、古い 2 頂点（赤）が残り続け、紐はその辺のまわりを回ります。</p>
+<p>辺のまわりの輪は、正四面体 5 つでほとんど閉じますが、5 つ目で生まれた頂点と最初の頂点の距離の二乗は、一辺の二乗の 81 分の 1 だけ残ります（紫の線）。座標は 3 の累乗倍の整数で持ち、倒す計算も判定も整数だけです。ドラッグで向きを変えられます。</p>
+</div>
+<script>
+(function(){
+const NMAX=[16,12,6];
+const SC=3n**16n;
+const T0=[[0n,0n,0n],[2n,2n,0n],[2n,0n,2n],[0n,2n,2n]].map(v=>v.map(x=>x*SC));
+const E=8n*SC*SC; // 一辺の二乗
+function d2(a,b){let s=0n;for(let c=0;c<3;c++){const d=a[c]-b[c];s+=d*d;}return s;}
+// 倒す：2×(残る3頂点の和) − 3×頂点 を 3 で割る（割り切れることを確かめる）
+function flip(t,i){const o=[0,1,2,3].filter(j=>j!==i).map(j=>t[j]);const v=[];
+  for(let c=0;c<3;c++){const n=2n*(o[0][c]+o[1][c]+o[2][c])-3n*t[i][c];if(n%3n!==0n)throw"3で割り切れない";v.push(n/3n);}
+  const u=t.slice();u[i]=v;return u;}
+function build(rank){ // 毎回、古さ rank の頂点を倒す
+  const ts=[T0];let ages=[-4,-3,-2,-1];
+  for(let n=0;n<NMAX[rank];n++){const ord=[0,1,2,3].sort((p,q)=>ages[p]-ages[q]);const i=ord[rank];
+    ts.push(flip(ts[ts.length-1],i));ages=ages.slice();ages[i]=n;}
+  return ts;}
+const CH=[build(0),build(1),build(2)];
+const key=v=>v.join(",");
+const PIN=CH.map(ts=>T0.filter(v=>ts.every(t=>t.some(w=>key(w)===key(v)))).map(key));
+// 輪の閉じ残り：5つ目（ts[4]）で生まれた頂点と最初の頂点の最小距離²
+const ring=CH[2];const nv4=ring[4].find(v=>!ring[3].some(w=>key(w)===key(v)));
+let gapV=null,gapD=null;for(const v of T0){const d=d2(nv4,v);if(gapD===null||d<gapD){gapD=d;gapV=v;}}
+const gapOK=(gapD*81n===E);
+
+const cv=document.getElementById("cv"),g=cv.getContext("2d");
+let mode=0,shown=1,play=true,yaw=0.6,pitch=0.35,last=performance.now(),acc=0,hold=0;
+// 観察者側の表示：ここから下だけ浮動小数
+const toF=v=>v.map(x=>Number(x*1000n/SC)/1000);
+function centerOf(ts){const s=[0,0,0];let n=0;for(const t of ts)for(const v of t){const f=toF(v);for(let c=0;c<3;c++)s[c]+=f[c];n++;}return s.map(x=>x/n);}
+function proj(p,ctr,sc){let x=p[0]-ctr[0],y=p[1]-ctr[1],z=p[2]-ctr[2];
+  const cy=Math.cos(yaw),sy=Math.sin(yaw);const X=x*cy-y*sy,Y=x*sy+y*cy;const cp=Math.cos(pitch),sp=Math.sin(pitch);
+  return [cv.width/2+X*sc,cv.height/2-(z*cp+Y*sp)*sc,Y*cp-z*sp];}
+function draw(){
+  const ts=CH[mode].slice(0,shown);const ctr=centerOf(CH[mode]);
+  const span=[21,7,6][mode];const sc=Math.min(cv.width,cv.height)/span;
+  g.clearRect(0,0,cv.width,cv.height);
+  const items=[];
+  ts.forEach((t,k)=>{const P=t.map(v=>proj(toF(v),ctr,sc));const col=k%2===0?[47,111,143]:[176,101,42];
+    const a=k===ts.length-1?0.55:0.22;
+    for(const f of [[0,1,2],[0,1,3],[0,2,3],[1,2,3]]){const V=f.map(i=>P[i]);items.push({V,z:(V[0][2]+V[1][2]+V[2][2])/3,col,a});}});
+  items.sort((p,q)=>q.z-p.z);
+  for(const it of items){g.beginPath();g.moveTo(it.V[0][0],it.V[0][1]);for(const v of it.V.slice(1))g.lineTo(v[0],v[1]);g.closePath();
+    g.fillStyle=`rgba(${it.col},${it.a})`;g.fill();g.strokeStyle=`rgba(${it.col},0.9)`;g.lineWidth=1;g.stroke();}
+  for(const kv of PIN[mode]){const v=T0.find(w=>key(w)===kv);const p=proj(toF(v),ctr,sc);
+    g.beginPath();g.arc(p[0],p[1],6,0,7);g.fillStyle="#c0392b";g.fill();}
+  let msg=`正四面体 ${shown} 個（倒した回数 ${shown-1}）。最初の頂点が最後まで残る数：${PIN[mode].length}`;
+  if(mode===2&&shown>=5){const a=proj(toF(nv4),ctr,sc),b=proj(toF(gapV),ctr,sc);
+    g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.strokeStyle="#7b3fa0";g.lineWidth=3;g.stroke();
+    msg+=`。5 つ目の閉じ残り：距離² × 81 ＝ 一辺² … ${gapOK?"成り立つ":"成り立たない"}`;}
+  document.getElementById("info").textContent=msg;}
+function setMode(m){mode=m;shown=1;hold=0;["m0","m1","m2"].forEach((id,i)=>document.getElementById(id).classList.toggle("on",i===m));draw();}
+function advance(){if(shown<CH[mode].length){shown++;}else{hold++;if(hold>2){setMode((mode+1)%3);return;}}draw();}
+function tick(now){const dt=now-last;last=now;if(play){acc+=dt*document.getElementById("spd").value;if(acc>1600){acc=0;advance();}yaw+=dt*0.00012;draw();}requestAnimationFrame(tick);}
+document.getElementById("play").onclick=e=>{play=!play;e.target.classList.toggle("on",play);e.target.textContent=play?"再生":"停止";};
+document.getElementById("step").onclick=()=>{play=false;const b=document.getElementById("play");b.classList.remove("on");b.textContent="停止";advance();};
+["m0","m1","m2"].forEach((id,i)=>document.getElementById(id).onclick=()=>setMode(i));
+let drag=null;cv.addEventListener("pointerdown",e=>{drag=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);});
+cv.addEventListener("pointermove",e=>{if(!drag)return;yaw+=(e.clientX-drag[0])*0.01;pitch=Math.max(-1.2,Math.min(1.2,pitch+(e.clientY-drag[1])*0.01));drag=[e.clientX,e.clientY];draw();});
+cv.addEventListener("pointerup",()=>drag=null);
+draw();requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図24-1：一歩の c で、回り続ける紐と床に落ちる紐が分かれる</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図24-1：一歩の c で、回り続ける紐と床に落ちる紐が分かれる</h1>
+<canvas id="c" width="900" height="600"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><button id="nx">次の一歩へ</button><label>速さ <input id="sp" type="range" min="1" max="30" value="6"></label><span id="st"></span></div>
+<div class="ex">
+<p>上の数直線は、一歩の回転の跡 c ＝ 2cosθ です。−2 と ＋2 の両端（赤）が放物線の境目で、その内側が楕円（回り続ける）側です。立方格子に重なる回転は、c が整数の −2・−1・0・2 だけです（灰色の目盛り）。</p>
+<p>下の図は、その c で作る列 u(n＋1) ＝ c·u(n) − u(n−1)（u(0)＝0, u(1)＝1）です。光の塔の一歩（c＝−4/3）と水素の一本道の一歩（c＝−1/2）では、列は有界のまま回り続けます。電子の一歩（辺のまわりに 180°、c＝−2）では、列は 1, −2, 3, −4, … と一歩ずつ一直線に積もり、回らずに床（格子）へ乗ります。</p>
+<p>光と水素の列は、分母を払った整数の列（3<sup>n</sup>u(n)、2<sup>n</sup>u(n)）で計算しています。正二十面体の 72° の一歩（c＝φ−1）だけは比べのための表示用の値です。点の位置は表示のための値です。</p>
+</div>
+<script>
+const STEPS=[
+ {name:'光の塔の一歩（面で映す）',p:-4,q:3,col:'#3366bb',lab:'c＝−4/3　楕円：回り続け、着地しない'},
+ {name:'水素の一本道の一歩（辺のまわりに 120°）',p:-1,q:2,col:'#2a8a5a',lab:'c＝−1/2　楕円：回り続け、着地しない'},
+ {name:'電子の一歩（辺のまわりに 180°）',p:-2,q:1,col:'#c33',lab:'c＝−2　放物線の境目：回らずに積もり、毎歩着地する'},
+ {name:'正二十面体の 72° の一歩（比べ）',p:null,col:'#999',lab:'c＝φ−1　楕円：格子のものではなく、着地しない'}
+];
+function seq(s,N){ // 整数の列 w(n)=q^n u(n)：w(n+1)=p w(n) − q^2 w(n−1)
+ const out=[0,1];
+ if(s.p===null){const c=(Math.sqrt(5)-1)/2;const u=[0,1];for(let n=1;n<N;n++)u.push(c*u[n]-u[n-1]);return u;}
+ let w=[0n,1n];const P=BigInt(s.p),Q=BigInt(s.q);
+ for(let n=1;n<N;n++)w.push(P*w[n]-Q*Q*w[n-1]);
+ return w.map((v,n)=>Number(v)/Math.pow(s.q,n)); // 表示のための換算
+}
+const N=40,c=document.getElementById('c'),x=c.getContext('2d');
+let k=0,frame=0,acc=0,run=true;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+document.getElementById('nx').onclick=()=>{k=(k+1)%STEPS.length;frame=0;};
+function draw(){
+ const s=STEPS[k],u=seq(s,N),shown=Math.min(frame,N);
+ x.clearRect(0,0,900,600);
+ // 数直線
+ const L=80,R=820,Y=70,cx=v=>L+(v+2.4)/4.8*(R-L);
+ x.strokeStyle='#222';x.beginPath();x.moveTo(L,Y);x.lineTo(R,Y);x.stroke();
+ x.fillStyle='rgba(204,51,51,0.12)';x.fillRect(cx(-2.4),Y-26,cx(-2)-cx(-2.4),52);x.fillRect(cx(2),Y-26,cx(2.4)-cx(2),52);
+ x.font='13px sans-serif';x.textAlign='center';
+ for(const v of [-2,-1,0,1,2]){x.strokeStyle=v===-2||v===2?'#c33':(v===1?'#e6e0d4':'#aaa');x.lineWidth=v===-2||v===2?3:1;x.beginPath();x.moveTo(cx(v),Y-14);x.lineTo(cx(v),Y+14);x.stroke();x.lineWidth=1;x.fillStyle='#555';x.fillText(v,cx(v),Y+30);}
+ x.fillStyle='#c33';x.fillText('放物線',cx(-2),Y-30);x.fillText('放物線',cx(2),Y-30);x.fillStyle='#777';x.fillText('楕円（回り続ける）',cx(0),Y-30);
+ STEPS.forEach((t,i)=>{const v=t.p===null?(Math.sqrt(5)-1)/2:t.p/t.q;x.fillStyle=t.col;x.globalAlpha=i===k?1:0.35;x.beginPath();x.arc(cx(v),Y,i===k?8:5,0,7);x.fill();x.globalAlpha=1;});
+ // 列
+ const X0=80,X1=840,MID=350,SC=60/1;
+ const top=Math.max(4,...u.slice(0,N).map(Math.abs));
+ const sy=v=>MID-v*(200/Math.min(top,40));
+ x.strokeStyle='#ccc';x.beginPath();x.moveTo(X0,MID);x.lineTo(X1,MID);x.stroke();
+ x.fillStyle='#333';x.textAlign='left';x.font='15px sans-serif';x.fillText(s.name,X0,140);
+ x.fillStyle=s.col;x.font='14px sans-serif';x.fillText(s.lab,X0,162);
+ let px=null,py=null;
+ for(let n=0;n<shown;n++){const xx=X0+n*(X1-X0)/(N-1),yy=Math.max(170,Math.min(580,sy(u[n])));
+  if(px!==null){x.strokeStyle=s.col;x.globalAlpha=0.5;x.beginPath();x.moveTo(px,py);x.lineTo(xx,yy);x.stroke();x.globalAlpha=1;}
+  x.fillStyle=s.col;x.beginPath();x.arc(xx,yy,3.5,0,7);x.fill();px=xx;py=yy;}
+ x.fillStyle='#777';x.font='12px sans-serif';x.fillText('列 u(n)（n＝0〜'+(N-1)+'）',X0,590);
+ document.getElementById('st').textContent='n＝'+shown+'　'+s.lab;
+}
+function loop(){if(run){acc+=+document.getElementById('sp').value;while(acc>=60){acc-=60;frame++;if(frame>N+25){frame=0;k=(k+1)%STEPS.length;}}}draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>
