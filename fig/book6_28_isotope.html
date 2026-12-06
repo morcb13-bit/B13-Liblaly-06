@@ -1,0 +1,61 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図28-1：三つの核子は p と n が交互に並ぶ ── ヘリウム3と三重陽子</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図28-1：三つの核子は p と n が交互に並ぶ ── ヘリウム3と三重陽子</h1>
+<canvas id="c" width="900" height="620"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><button id="nx">次へ</button><button id="cm">ppp・nnn（対照）</button><label>速さ <input id="sp" type="range" min="1" max="30" value="4"></label><span id="st"></span></div>
+<div class="ex">
+<p>正十六胞体の 8 頂点を八角形に並べました（第27章の図27-1 と同じ置き方）。軸 2・3・4 が三つの色（r, g, b）で、＋が u、−が d です。赤い三角形が陽子（u が二つ）、青い三角形が中性子（u が一つ）です。</p>
+<p>違う三枚の面を選び、辺（太い黒線）の共有で一つにつながる組だけを順に示します。つながるのはヘリウム3（ppn）が 3 組、三重陽子（pnn）が 3 組で、どれも真ん中の核子が両側の二つと辺を分け合う p–n–p か n–p–n の並びです。陽子どうし・中性子どうしは頂点を一つ分け合うだけ（金の丸）で、辺は分け合いません。</p>
+<p>「ppp・nnn（対照）」を押すと、陽子だけ・中性子だけの三枚を示します。どの二枚も頂点を一つしか分け合わず、辺の共有ではつながりません。</p>
+<p>組の数は第28章の検定（ch28_isotope.py）の整数の結果です。点の位置は表示のための値です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const V=[];for(let i=0;i<4;i++)for(const s of [1,-1])V.push([i,s]);
+const nm=v=>v[0]===0?(v[1]>0?'ν':'e'):(v[1]>0?'u':'d')+'rgb'[v[0]-1];
+const pos=v=>{const k=v[0]+(v[1]>0?0:4);const a=-Math.PI/2+k*Math.PI/4;return [330+220*Math.cos(a),300+220*Math.sin(a)];};
+const key=v=>v[0]+','+v[1];
+const faces=[];for(const s1 of [1,-1])for(const s2 of [1,-1])for(const s3 of [1,-1])faces.push([[1,s1],[2,s2],[3,s3]]);
+const nu=f=>f.filter(v=>v[1]>0).length;
+const P=faces.filter(f=>nu(f)===2),N=faces.filter(f=>nu(f)===1);
+const sh=(A,B)=>A.filter(a=>B.some(b=>key(a)===key(b)));
+function conn(fs){const seen=new Set([0]),st=[0];while(st.length){const i=st.pop();fs.forEach((g,j)=>{if(!seen.has(j)&&sh(fs[i],g).length===2){seen.add(j);st.push(j);}});}return seen.size===fs.length;}
+const C=[];
+for(let a=0;a<3;a++)for(let b=a+1;b<3;b++)for(const n of N){const fs=[P[a],n,P[b]];if(conn(fs))C.push({t:'ヘリウム3（ppn）',fs:[P[a],n,P[b]]});}
+for(let a=0;a<3;a++)for(let b=a+1;b<3;b++)for(const p of P){const fs=[N[a],p,N[b]];if(conn(fs))C.push({t:'三重陽子（pnn）',fs:[N[a],p,N[b]]});}
+let k=0,acc=0,run=true,ctl=false;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+document.getElementById('nx').onclick=()=>{ctl=false;k=(k+1)%C.length;};
+document.getElementById('cm').onclick=()=>{ctl=!ctl;};
+function tri(f,col){const rgba=col==='p'?'rgba(204,51,51,0.16)':'rgba(51,102,187,0.16)',st=col==='p'?'#c33':'#3366bb';
+ x.fillStyle=rgba;x.strokeStyle=st;x.lineWidth=3;x.beginPath();f.forEach((v,i)=>{const q=pos(v);i?x.lineTo(...q):x.moveTo(...q);});x.closePath();x.fill();x.stroke();x.lineWidth=1;}
+function draw(){
+ x.clearRect(0,0,900,620);
+ for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const a=V[i],b=V[j];x.strokeStyle=a[0]!==b[0]?'#e2dccf':'#ccc';x.setLineDash(a[0]!==b[0]?[]:[4,5]);
+  x.beginPath();x.moveTo(...pos(a));x.lineTo(...pos(b));x.stroke();x.setLineDash([]);}
+ let fs,title;
+ if(ctl){const which=Math.floor(Date.now()/2500)%2;fs=which?N:P;title=which?'対照：nnn（つながらない）':'対照：ppp（つながらない）';}
+ else{fs=C[k].fs;title=C[k].t+'　組 '+(k%3+1)+' / 3';}
+ fs.forEach(f=>tri(f,nu(f)===2?'p':'n'));
+ for(let i=0;i<3;i++)for(let j=i+1;j<3;j++){const s=sh(fs[i],fs[j]);
+  if(s.length===2){x.strokeStyle='#222';x.lineWidth=6;x.beginPath();x.moveTo(...pos(s[0]));x.lineTo(...pos(s[1]));x.stroke();x.lineWidth=1;}
+  if(s.length===1){const q=pos(s[0]);x.strokeStyle='#c9a227';x.lineWidth=3;x.beginPath();x.arc(q[0],q[1],16,0,7);x.stroke();x.lineWidth=1;}}
+ V.forEach(v=>{const q=pos(v);x.fillStyle=v[0]===0?'#999':(v[1]>0?'#c33':'#3366bb');x.beginPath();x.arc(q[0],q[1],9,0,7);x.fill();
+  x.fillStyle='#222';x.font='16px sans-serif';x.textAlign='center';x.fillText(nm(v),q[0]+(q[0]-330)*0.13,q[1]+(q[1]-300)*0.13+5);});
+ x.textAlign='left';x.font='16px sans-serif';x.fillStyle='#333';x.fillText(title,600,60);
+ x.font='15px sans-serif';
+ fs.forEach((f,i)=>{x.fillStyle=nu(f)===2?'#c33':'#3366bb';x.fillText((nu(f)===2?'陽子 ':'中性子 ')+f.map(nm).join(' '),600,98+i*26);});
+ x.fillStyle='#222';x.fillText('黒の太線：分け合う辺',600,186);x.fillStyle='#a8861c';x.fillText('金の丸：頂点を一つだけ分け合う',600,212);
+ x.fillStyle='#333';x.font='14px sans-serif';
+ const L=['三枚の組と、辺でつながる組','ppp　1 → 0','ppn　9 → 3（ヘリウム3）','pnn　9 → 3（三重陽子）','nnn　1 → 0','','13 の席（u＝1, d＝2）','p 2H　pn H　ppn 2H　pnn 4H'];
+ L.forEach((s,i)=>{x.fillStyle=i===0||i===6?'#777':'#333';x.fillText(s,600,270+i*26);});
+ document.getElementById('st').textContent=ctl?'対照':(C[k].t);
+}
+function loop(){if(run&&!ctl){acc+=+document.getElementById('sp').value;if(acc>=240){acc=0;k=(k+1)%C.length;}}draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>

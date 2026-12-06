@@ -1,0 +1,60 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図27-1：陽子と中性子は辺でつながる ── 正十六胞体の上の重陽子</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図27-1：陽子と中性子は辺でつながる ── 正十六胞体の上の重陽子</h1>
+<canvas id="c" width="900" height="620"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><label>速さ <input id="sp" type="range" min="1" max="30" value="4"></label><span id="st"></span></div>
+<div class="ex">
+<p>正十六胞体の 8 頂点を八角形に並べました（第17章と同じ置き方）。軸 2・3・4 が三つの色（r, g, b）で、＋が u、−が d です。同じ軸の両端（u と d）だけは辺で結ばれず（点線）、それ以外の二点はすべて辺で結ばれます。</p>
+<p>赤い三角形が陽子（u が二つ）、青い三角形が中性子（u が一つ）です。陽子の面と中性子の面は、6 通りの組で辺を一本共有します。陽子どうし・中性子どうしは、どの組も辺を共有しません。</p>
+<p>辺でつながった陽子と中性子は、ちょうど一つの色の軸の両端（u と d、金色の点線）をまたいでいます。下の欄は 13 の席で、陽子 2（2H）× 中性子 4（4H）＝ 8 が H に入って閉じます。</p>
+<p>辺と面の数え方、席の計算は第27章の検定（ch27_nucleon.py）の整数の結果です。点の位置は表示のための値です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const V=[];for(let i=0;i<4;i++)for(const s of [1,-1])V.push([i,s]);
+const nm=v=>v[0]===0?(v[1]>0?'ν':'e'):(v[1]>0?'u':'d')+'rgb'[v[0]-1];
+const pos=v=>{const k=v[0]+(v[1]>0?0:4);const a=-Math.PI/2+k*Math.PI/4;return [330+220*Math.cos(a),300+220*Math.sin(a)];};
+const adj=(a,b)=>a[0]!==b[0];
+const key=v=>v[0]+','+v[1];
+// 面
+const faces=[];for(const s1 of [1,-1])for(const s2 of [1,-1])for(const s3 of [1,-1])faces.push([[1,s1],[2,s2],[3,s3]]);
+const P=faces.filter(f=>f.filter(v=>v[1]>0).length===2),N=faces.filter(f=>f.filter(v=>v[1]>0).length===1);
+const share=(A,B)=>A.filter(a=>B.some(b=>key(a)===key(b))).length;
+const PN=[];for(const a of P)for(const b of N)if(share(a,b)===2)PN.push([a,b]);
+let frame=0,acc=0,run=true;
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+function tri(f,fill,stroke){x.fillStyle=fill;x.strokeStyle=stroke;x.lineWidth=3;x.beginPath();f.forEach((v,i)=>{const p=pos(v);i?x.lineTo(...p):x.moveTo(...p);});x.closePath();x.fill();x.stroke();x.lineWidth=1;}
+function draw(){
+ const k=Math.floor(frame/3)%PN.length,[p,n]=PN[k];
+ x.clearRect(0,0,900,620);
+ for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const a=V[i],b=V[j],A=pos(a),B=pos(b);
+  if(adj(a,b)){x.strokeStyle='#e2dccf';x.setLineDash([]);}else{x.strokeStyle='#bbb';x.setLineDash([4,5]);}
+  x.beginPath();x.moveTo(...A);x.lineTo(...B);x.stroke();x.setLineDash([]);}
+ tri(p,'rgba(204,51,51,0.18)','#c33');tri(n,'rgba(51,102,187,0.18)','#3366bb');
+ const common=p.filter(a=>n.some(b=>key(a)===key(b)));
+ x.strokeStyle='#222';x.lineWidth=5;x.beginPath();x.moveTo(...pos(common[0]));x.lineTo(...pos(common[1]));x.stroke();x.lineWidth=1;
+ const other=[...p,...n].filter(v=>!common.some(c=>key(c)===key(v)));
+ x.strokeStyle='#c9a227';x.lineWidth=3;x.setLineDash([6,5]);x.beginPath();x.moveTo(...pos(other[0]));x.lineTo(...pos(other[1]));x.stroke();x.setLineDash([]);x.lineWidth=1;
+ V.forEach(v=>{const q=pos(v);x.fillStyle=v[0]===0?'#999':(v[1]>0?'#c33':'#3366bb');x.beginPath();x.arc(q[0],q[1],9,0,7);x.fill();
+  x.fillStyle='#222';x.font='16px sans-serif';x.textAlign='center';x.fillText(nm(v),q[0]+(q[0]-330)*0.13,q[1]+(q[1]-300)*0.13+5);});
+ // 席の欄
+ x.textAlign='left';x.font='15px sans-serif';x.fillStyle='#333';
+ x.fillText('組 '+(k+1)+' / 6',600,60);
+ x.fillStyle='#c33';x.fillText('陽子 '+p.map(nm).join(' '),600,95);
+ x.fillStyle='#3366bb';x.fillText('中性子 '+n.map(nm).join(' '),600,122);
+ x.fillStyle='#222';x.fillText('共有する辺 '+common.map(nm).join('–'),600,149);
+ x.fillStyle='#a8861c';x.fillText('またぐ軸の両端 '+other.map(nm).join('・'),600,176);
+ x.fillStyle='#333';x.font='14px sans-serif';
+ const L=['13 の席（u＝1, d＝2）','陽子 1×1×2 ＝ 2（2H）','中性子 1×2×2 ＝ 4（4H）','pn ＝ 8　→ H（閉じる）','pp ＝ 4　→ 4H','nn ＝ 16 ≡ 3 → 2H'];
+ L.forEach((s,i)=>{x.fillStyle=i===3?'#2a8a5a':'#333';x.fillText(s,600,250+i*26);});
+ x.fillStyle='#777';x.fillText('辺を共有する組：pn 6・pp 0・nn 0',600,430);
+ document.getElementById('st').textContent='組 '+(k+1)+' / 6';
+}
+function loop(){if(run){acc+=+document.getElementById('sp').value;while(acc>=60){acc-=60;frame++;}}draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>

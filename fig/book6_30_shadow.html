@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>図30-1：光円錐の円を二枚 ── 電子殻の席と魔法数</title>
+<style>
+body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.w{max-width:820px;margin:0 auto;padding:14px}
+h1{font-size:18px;margin:4px 0 10px}
+canvas{display:block;width:100%;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;font-size:13px}
+button{font-size:13px;padding:5px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+p{font-size:14px;line-height:1.75;margin:6px 0}
+.r{color:#c0392b;font-weight:bold}.b{color:#2a6fb0;font-weight:bold}.g{color:#b8860b;font-weight:bold}
+</style></head><body><div class="w">
+<h1>図30-1：光円錐の円を二枚 ── 電子殻の席と魔法数</h1>
+<canvas id="c" width="1500" height="820"></canvas>
+<div class="ctl"><button id="prev">◀ 一段下りる</button><button id="next">一段登る ▶</button><button id="auto">自動</button><span id="info"></span></div>
+<p>左は、光円錐を高さ t で水平に切った円を、上から見たものです。一段登るごとに、円は奇数を一つ足して t² に育ちます。電子の 1a と 1b（第16章）にあたる<span class="r">赤</span>と<span class="b">青</span>の二枚を重ねると、席は 2t²：2, 8, 18, 32, 50, 72, 98, 128 になります。この列は、電子殻に入る電子の数と同じです（知識）。</p>
+<p>右下の数直線には、二枚の円の席（赤と青の点）と、原子核の魔法数 2, 8, 20, 28, 50, 82, 126（<span class="g">金の輪</span>、知識）を並べています。126 以下で重なるのは 2, 8, 50 の三つだけで、魔法数を一つずらした偽の並びとは一つも重なりません。数値は ch30_shadow.py の検定 S1 の [計算] です。</p>
+<script>
+{
+const SEATS=[2,8,18,32,50,72,98,128],MAGIC=[2,8,20,28,50,82,126];
+const c=document.getElementById('c'),x=c.getContext('2d');
+let t=1,timer=null;
+function draw(){
+ const W=c.width,H=c.height;x.clearRect(0,0,W,H);
+ // 左：上から見た円
+ const cx=380,cy=420,u=44;
+ for(let k=t;k>=1;k--){
+  x.beginPath();x.arc(cx,cy,k*u,0,2*Math.PI);x.fillStyle=k===t?'rgba(192,57,43,0.16)':'rgba(192,57,43,0.06)';x.fill();
+  x.strokeStyle=k===t?'#c0392b':'#d9b3ae';x.lineWidth=k===t?3:1.5;x.stroke();
+  x.beginPath();x.arc(cx+10,cy-10,k*u,0,2*Math.PI);x.strokeStyle=k===t?'#2a6fb0':'#b6c8dc';x.lineWidth=k===t?3:1.5;x.stroke();
+ }
+ x.fillStyle='#333';x.font='30px sans-serif';x.textAlign='center';
+ x.fillText('高さ t = '+t+'　円 t² = '+(t*t)+'（奇数 '+(2*t-1)+' を足した）',cx,cy+u*8+60);
+ x.fillStyle='#c0392b';x.fillText('1a',cx-t*u*0.72,cy+t*u*0.72+10);x.fillStyle='#2a6fb0';x.fillText('1b',cx+t*u*0.72+20,cy-t*u*0.72);
+ // 右上：席の列
+ x.textAlign='left';x.font='bold 32px sans-serif';x.fillStyle='#222';
+ x.fillText('二枚の席 2t²',820,90);
+ x.font='30px Menlo,monospace';
+ SEATS.forEach((s,i)=>{const on=i<t,m=MAGIC.includes(s);
+  x.fillStyle=on?(m?'#b8860b':'#333'):'#bbb';
+  x.fillText('t='+(i+1)+'  '+String(s).padStart(3,' ')+(m&&on?'  ← 魔法数':''),820,145+i*44);});
+ // 右下：数直線
+ const x0=800,x1=1460,y=720,X=v=>x0+(x1-x0)*v/130;
+ x.strokeStyle='#888';x.lineWidth=2;x.beginPath();x.moveTo(x0,y);x.lineTo(x1,y);x.stroke();
+ x.font='22px sans-serif';x.fillStyle='#666';x.textAlign='center';
+ for(let v=0;v<=130;v+=20){x.fillText(v,X(v),y+40);x.beginPath();x.moveTo(X(v),y-6);x.lineTo(X(v),y+6);x.stroke();}
+ MAGIC.forEach(m=>{x.beginPath();x.arc(X(m),y,16,0,2*Math.PI);x.strokeStyle='#b8860b';x.lineWidth=4;x.stroke();
+  x.fillStyle='#a07d10';x.fillText(m,X(m),y-30);});
+ SEATS.slice(0,t).forEach(s=>{if(s>130)return;
+  x.beginPath();x.arc(X(s)-4,y,7,0,2*Math.PI);x.fillStyle='#c0392b';x.fill();
+  x.beginPath();x.arc(X(s)+4,y,7,0,2*Math.PI);x.fillStyle='#2a6fb0';x.fill();});
+ x.textAlign='left';x.fillStyle='#333';x.font='24px sans-serif';
+ const hit=SEATS.slice(0,t).filter(s=>MAGIC.includes(s));
+ x.fillText('重なる数：'+(hit.length?hit.join(', '):'—'),x0,y+90);
+ document.getElementById('info').textContent='t = '+t+'　席 '+SEATS[t-1];
+}
+document.getElementById('next').onclick=()=>{if(t<8){t++;draw();}};
+document.getElementById('prev').onclick=()=>{if(t>1){t--;draw();}};
+document.getElementById('auto').onclick=()=>{if(timer){clearInterval(timer);timer=null;return;}
+ timer=setInterval(()=>{t=t%8+1;draw();},1300);};
+draw();
+}
+</script></div></body></html>

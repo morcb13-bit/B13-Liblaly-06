@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>図終-1：影の階層と番地</title>
+<style>
+body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.w{max-width:820px;margin:0 auto;padding:14px}
+h1{font-size:18px;margin:4px 0 10px}
+canvas{display:block;width:100%;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;font-size:13px}
+button{font-size:13px;padding:5px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+p{font-size:14px;line-height:1.75;margin:6px 0}
+</style></head><body><div class="w">
+<h1>図終-1：影の階層と番地</h1>
+<canvas id="c" width="1500" height="860"></canvas>
+<div class="ctl"><button id="go">影を下りる</button><span id="info"></span></div>
+<p>横に並べたのは、プランク長を 0 番地とし、一つの番地を 13 倍の目盛りとした番地です（0〜36 番地を表示）。原子核は 17 番地、電子の目安は 18〜22 番地、可視光は 25 番地にあります。目で見ているのは 25 番地の光に映った像だけで、原子核は 25 番地より細かい光や粒子に映した像として知られています。</p>
+<p>0〜14 番地には、観測されたものがありません。番地を一つ下りるごとに、そこを照らす光の一粒は 13 倍強くなります。暗くて見えないのではなく、照らす光が強すぎて届かない側です。「影を下りる」を押すと、原子核から電子、電子から光子へと、影が一段ずつ 25 番地へ下りてくる様子を示します（番地は ch30_shadow.py と ch99_absorb.py の [計算]）。</p>
+<script>
+{
+const c=document.getElementById('c'),x=c.getContext('2d');
+const X0=70,X1=1440,N=36,X=k=>X0+(X1-X0)*k/N;
+const ITEMS=[[17,'原子核（陽子の半径）','#8a4b2a'],[18,'電子の目安（古典電子半径）','#2a6fb0'],[20,'電子のコンプトン波長','#2a6fb0'],[22,'電子の殻（ボーア半径）','#2a6fb0'],[25,'可視光・水素の線','#c79a12']];
+let step=0,timer=null;
+function draw(){
+ const W=c.width,H=c.height;x.clearRect(0,0,W,H);
+ // 0〜14 の帯
+ const g=x.createLinearGradient(X(0),0,X(14.5),0);g.addColorStop(0,'#ffffff');g.addColorStop(1,'#fff3c4');
+ x.fillStyle=g;x.fillRect(X(0),120,X(14.5)-X(0),520);
+ x.fillStyle='#a07d10';x.font='bold 30px sans-serif';x.textAlign='center';
+ x.fillText('0〜14 番地：まぶしすぎて届かない側',(X(0)+X(14.5))/2,180);
+ x.font='24px sans-serif';x.fillText('一つ下りるごとに、照らす光は 13 倍強くなる',(X(0)+X(14.5))/2,220);
+ // 目盛り
+ x.strokeStyle='#888';x.lineWidth=2;x.beginPath();x.moveTo(X0,660);x.lineTo(X1,660);x.stroke();
+ x.fillStyle='#555';x.font='22px sans-serif';
+ for(let k=0;k<=N;k++){x.beginPath();x.moveTo(X(k),652);x.lineTo(X(k),668);x.stroke();if(k%5===0||k===17||k===22)x.fillText(k,X(k),700);}
+ x.fillText('番地（13 倍ずつ）',(X0+X1)/2,750);
+ x.strokeStyle='#c79a12';x.lineWidth=4;x.strokeRect(X(24.6),110,X(25.4)-X(24.6),540);
+ x.fillStyle='#a07d10';x.font='bold 24px sans-serif';x.fillText('見ている窓',X(25),100);
+ // 項目
+ ITEMS.forEach(([k,name,col],i)=>{const y=300+i*70,show=i<=step+0;
+  x.globalAlpha=show?1:0.25;
+  x.strokeStyle=col;x.lineWidth=3;x.setLineDash([6,6]);x.beginPath();x.moveTo(X(k),y+14);x.lineTo(X(k),652);x.stroke();x.setLineDash([]);
+  x.beginPath();x.arc(X(k),y,14,0,2*Math.PI);x.fillStyle=col;x.fill();
+  x.fillStyle='#222';x.font='24px sans-serif';x.textAlign='left';{const t=k+' 番地　'+name,w=x.measureText(t).width;x.fillStyle='rgba(255,253,248,0.92)';x.fillRect(X(k)+22,y-18,w+8,34);x.fillStyle='#222';x.fillText(t,X(k)+26,y+9);}x.textAlign='center';
+  x.globalAlpha=1;});
+ // 25 の窓
+  document.getElementById('info').textContent=['原子核','電子の目安','電子のコンプトン波長','電子の殻','光（25 番地）'][Math.min(step,4)];
+}
+document.getElementById('go').onclick=()=>{if(timer){clearInterval(timer);timer=null;return;}
+ step=0;draw();timer=setInterval(()=>{step++;if(step>4){clearInterval(timer);timer=null;step=4;}draw();},1100);};
+step=4;draw();
+}
+</script></div></body></html>

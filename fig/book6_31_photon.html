@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>図31-1：光子は二つの円の差 ── 水素のバルマー系列</title>
+<style>
+body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.w{max-width:820px;margin:0 auto;padding:14px}
+h1{font-size:18px;margin:4px 0 10px}
+canvas{display:block;width:100%;background:#fffdf8;border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:8px;align-items:center;margin:8px 0;flex-wrap:wrap;font-size:13px}
+button{font-size:13px;padding:5px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+button.on{background:#333;color:#fff}
+p{font-size:14px;line-height:1.75;margin:6px 0}
+</style></head><body><div class="w">
+<h1>図31-1：光子は二つの円の差 ── 水素のバルマー系列</h1>
+<canvas id="c" width="1500" height="780"></canvas>
+<div class="ctl"><span>電子が下りる段：</span><button data-n="3">3 → 2</button><button data-n="4">4 → 2</button><button data-n="5">5 → 2</button><button data-n="6">6 → 2</button><button id="auto">自動</button></div>
+<p>左は、光円錐を高さ t で切った円 t² を上から見たものです（第30章）。電子が外の円 n から内の円 2 へ下りると、二つの円の差 n² − 4 の帯（色のついた輪）が光子として出ます。帯は、間の奇数を足し上げた幅で、両隣の積 (n − 2)(n + 2) にも等しくなっています。</p>
+<p>右は、出た光の波長です。段の値を 1/t² として出した比は、測られたバルマー系列の波長の比（知識：656.28, 486.13, 434.05, 410.17 nm）と 0.05% 以内で一致し、段の値を 1/t にすると外れます。四本とも 25 番地（約 114〜1482 nm）に入ります（数値は ch31_photon.py の [計算]）。</p>
+<script>
+{
+const L={3:[656.28,'#d7302a'],4:[486.13,'#2fa6c8'],5:[434.05,'#4b4fd0'],6:[410.17,'#7a3fc0']};
+const c=document.getElementById('c'),x=c.getContext('2d');
+let n=3,timer=null;
+function draw(){
+ const W=c.width,H=c.height;x.clearRect(0,0,W,H);
+ const cx=360,cy=360,u=52,col=L[n][1];
+ // 帯
+ x.beginPath();x.arc(cx,cy,n*u,0,2*Math.PI);x.arc(cx,cy,2*u,0,2*Math.PI,true);x.fillStyle=col+'55';x.fill('evenodd');
+ for(let k=1;k<=6;k++){x.beginPath();x.arc(cx,cy,k*u,0,2*Math.PI);
+  x.strokeStyle=(k===n||k===2)?'#333':'#c9c2b4';x.lineWidth=(k===n||k===2)?3:1.5;x.stroke();
+  x.fillStyle='#777';x.font='22px sans-serif';x.textAlign='left';x.fillText('t='+k,cx+k*u*0.71+6,cy-k*u*0.71);}
+ // 電子の移り
+ x.strokeStyle=col;x.lineWidth=4;x.beginPath();x.moveTo(cx-n*u,cy);x.lineTo(cx-2*u-8,cy);x.stroke();
+ x.beginPath();x.moveTo(cx-2*u-8,cy);x.lineTo(cx-2*u+8,cy-10);x.lineTo(cx-2*u+8,cy+10);x.closePath();x.fillStyle=col;x.fill();
+ x.fillStyle='#222';x.font='28px sans-serif';x.textAlign='center';
+ const odds=[];for(let k=3;k<=n;k++)odds.push(2*k-1);
+ x.fillText(n+'² − 2² = '+odds.join(' + ')+' = ('+(n-2)+')('+(n+2)+') = '+(n*n-4),cx,cy+6*u+60);
+ // 右：波長の帯
+ const x0=760,x1=1460,y=300,X=v=>x0+(x1-x0)*(v-350)/(700-350);
+ const g=x.createLinearGradient(X(380),0,X(700),0);
+ ['#7a3fc0','#4b4fd0','#2fa6c8','#3cb043','#e6d22a','#f08a24','#d7302a'].forEach((cc,i,a)=>g.addColorStop(i/(a.length-1),cc));
+ x.fillStyle=g;x.fillRect(X(380),y-40,X(700)-X(380),80);
+ x.fillStyle='#333';x.font='22px sans-serif';
+ for(let v=400;v<=700;v+=100){x.fillText(v+' nm',X(v),y+75);}
+ Object.entries(L).forEach(([k,[lam,cc]])=>{const xx=X(lam);
+  x.strokeStyle=k==n?'#000':'#fff';x.lineWidth=k==n?5:2;x.beginPath();x.moveTo(xx,y-55);x.lineTo(xx,y+45);x.stroke();
+  x.fillStyle=k==n?'#000':'#888';x.font=(k==n?'bold ':'')+'22px sans-serif';x.fillText(k+'→2',xx,y-65);});
+ x.textAlign='left';x.font='28px sans-serif';x.fillStyle='#222';
+ const r=n*n/(n*n-4);
+ x.fillText('段 '+n+' → 2 の光：'+L[n][0]+' nm（知識）',x0,470);
+ x.fillText('波長 ∝ n²/(n²−4) = '+(n*n)+'/'+(n*n-4),x0,520);
+ x.fillText('番地 25（約 114〜1482 nm）',x0,570);
+ x.font='22px sans-serif';x.fillStyle='#555';
+ x.fillText('可視光の帯：380〜700 nm',x0,y-90);
+ document.querySelectorAll('button[data-n]').forEach(b=>b.classList.toggle('on',+b.dataset.n===n));
+}
+document.querySelectorAll('button[data-n]').forEach(b=>b.onclick=()=>{n=+b.dataset.n;draw();});
+document.getElementById('auto').onclick=()=>{if(timer){clearInterval(timer);timer=null;return;}
+ timer=setInterval(()=>{n=n>=6?3:n+1;draw();},1500);};
+draw();
+}
+</script></div></body></html>

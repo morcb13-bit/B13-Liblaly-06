@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>図29-1：正四面体に積むと 2・8・20 ── 面心立方の点と二つの席</title>
+<style>body{margin:0;background:#f7f5f0;color:#222;font-family:"Hiragino Sans","Noto Sans JP",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:16px}h1{font-size:20px;margin:6px 0 10px}
+canvas{display:block;width:100%;height:auto;background:radial-gradient(circle at 40% 45%,#fffdf8,#efe9dc);border:1px solid #ddd6c8;border-radius:6px}
+.ctl{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0;font-size:14px}
+.ctl button{padding:4px 12px;border:1px solid #999;background:#fff;border-radius:4px;cursor:pointer}
+.ex{font-size:14px;line-height:1.8}</style></head><body><div class="wrap">
+<h1>図29-1：正四面体に積むと 2・8・20 ── 面心立方の点と二つの席</h1>
+<canvas id="c" width="900" height="600"></canvas>
+<div class="ctl"><button id="pp">一時停止</button><button id="md">積み方：正四面体</button><label>回転 <input id="sp" type="range" min="0" max="30" value="8"></label><span id="st"></span></div>
+<div class="ex">
+<p>第27章で、クオークのギャスケットの頂点は面心立方の格子に並びました。その格子の点を、大きな正四面体の形に一層ずつ積みます。各層の点は 1・3・6・10・15（三角数）、積んだ点の合計は 1・4・10・20・35（四面体数）です。</p>
+<p>一つの点には席が二つあります（第17章）。席の数は 2・8・20・40・70 になり、原子核の魔法数のうち 2・8・20 と一致します。28・50・82・126 とは一致しません。既存の理論では、2・8・20 は調和振動子の殻を埋める数で、28 から先はスピン軌道相互作用を加えて出る数です（知識として）。</p>
+<p>「積み方」を押すと対照に切り替わります。同じ格子の点を正八面体の形に積むと席は 2・12・38・88、単純立方の格子に立方体の形で積むと 2・16・54・128 で、どちらも 8 と 20 は出ません。</p>
+<p>点と席の数は第29章の検定（ch29_magic.py）の整数の結果です。玉の陰影と回転は表示のための値です。</p>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const LC=['#c33','#d9822b','#2a8a5a','#3366cc','#8a4fb0'];
+const MAGIC=[2,8,20,28,50,82,126];
+let run=true,mode=0,ay=0.7,ax=0.5,acc=0,shown=1;
+const NAMES=['正四面体（面心立方）','正八面体（面心立方）','立方体（単純立方）'];
+document.getElementById('pp').onclick=e=>{run=!run;e.target.textContent=run?'一時停止':'再生';};
+document.getElementById('md').onclick=e=>{mode=(mode+1)%3;shown=1;acc=0;e.target.textContent='積み方：'+NAMES[mode].split('（')[0];};
+function tetraPts(k){const P=[];for(let X=0;X<=2*k;X++)for(let Y=0;Y<=2*k;Y++)for(let Z=0;Z<=2*k;Z++){if((X+Y+Z)%2)continue;if(Y+Z-X<0||X+Z-Y<0||X+Y-Z<0)continue;const L=(X+Y+Z)/2;if(L<=k)P.push({p:[X,Y,Z],L});}return P;}
+function octaPts(k){const P=[];for(let m=0;m<=k;m++){for(let X=-m;X<=m;X++)for(let Y=-m;Y<=m;Y++)for(let Z=-m;Z<=m;Z++){if(Math.abs(X)+Math.abs(Y)+Math.abs(Z)<=m&&((X+Y+Z-m)%2+2)%2===0)P.push({p:[X,Y,Z],L:m,sh:m});}}return P;}
+function cubePts(k){const P=[];for(let n=1;n<=k+1;n++)for(let X=0;X<n;X++)for(let Y=0;Y<n;Y++)for(let Z=0;Z<n;Z++)if(Math.max(X,Y,Z)===n-1)P.push({p:[X*2,Y*2,Z*2],L:n-1});return P;}
+const KMAX=4;
+const SETS=[tetraPts(KMAX),null,cubePts(KMAX)];
+// 正八面体は各段ごとに別の点集合（偶奇が入れ替わる）
+function octaStage(k){const P=[];for(let X=-k;X<=k;X++)for(let Y=-k;Y<=k;Y++)for(let Z=-k;Z<=k;Z++){if(Math.abs(X)+Math.abs(Y)+Math.abs(Z)<=k&&((X+Y+Z-k)%2+2)%2===0)P.push({p:[X,Y,Z],L:Math.abs(X)+Math.abs(Y)+Math.abs(Z)});}return P;}
+function center(P){const m=[0,0,0];P.forEach(o=>{for(let i=0;i<3;i++)m[i]+=o.p[i];});return m.map(v=>v/P.length);}
+function rot(p,cn){let X=p[0]-cn[0],Y=p[1]-cn[1],Z=p[2]-cn[2];const c1=Math.cos(ay),s1=Math.sin(ay);let x1=X*c1+Z*s1,z1=-X*s1+Z*c1;const c2=Math.cos(ax),s2=Math.sin(ax);return [x1,Y*c2-z1*s2,Y*s2+z1*c2];}
+function ball(q,r,c1,c2){const g=x.createRadialGradient(q[0]-r*0.35,q[1]-r*0.35,r*0.15,q[0],q[1],r);g.addColorStop(0,'#fff');g.addColorStop(0.3,c1);g.addColorStop(1,c2);x.fillStyle=g;x.beginPath();x.arc(q[0],q[1],r,0,7);x.fill();}
+function shade(hex){const n=parseInt(hex.slice(1),16);const r=(n>>16)*0.55|0,g=((n>>8)&255)*0.55|0,b=(n&255)*0.55|0;return 'rgb('+r+','+g+','+b+')';}
+function seatsFor(m){const out=[];for(let k=0;k<=KMAX;k++){let n;if(m===0)n=SETS[0].filter(o=>o.L<=k).length;else if(m===1)n=octaStage(k).length;else n=(k+1)**3;out.push(2*n);}return out;}
+const SEATS=[seatsFor(0),seatsFor(1),seatsFor(2)];
+function draw(){
+ x.clearRect(0,0,900,600);
+ const k=shown-1;
+ let P=mode===0?SETS[0].filter(o=>o.L<=k):mode===1?octaStage(k):SETS[2].filter(o=>o.L<=k);
+ const full=mode===0?SETS[0]:mode===1?octaStage(KMAX):SETS[2];
+ const cn=center(P);
+ const S=mode===2?36:46;
+ const Q=P.map(o=>{const r=rot(o.p,cn),f=9/(9+r[2]*0.35);return {o,q:[330+r[0]*S*f,300-r[1]*S*f,r[2],f]};}).sort((a,b)=>b.q[2]-a.q[2]);
+ Q.forEach(({o,q})=>{const col=LC[o.L%5];ball(q,15*q[3],col,shade(col));});
+ x.textAlign='left';x.font='16px sans-serif';x.fillStyle='#333';x.fillText(NAMES[mode],610,50);
+ x.font='15px sans-serif';
+ const se=SEATS[mode];
+ x.fillText('段　点　席（点 × 2）',610,90);
+ for(let i=0;i<=KMAX;i++){const on=i<=k;const pts=se[i]/2;const isM=MAGIC.includes(se[i]);
+  x.fillStyle=on?(isM?'#2a8a5a':'#333'):'#bbb';
+  x.fillText((i+1)+'　　'+pts+'　　'+se[i]+(isM?'　魔法数':''),610,120+i*28);
+  if(mode===0&&on){x.fillStyle=LC[i%5];x.beginPath();x.arc(598,115+i*28,6,0,7);x.fill();}}
+ x.fillStyle='#777';x.font='14px sans-serif';
+ x.fillText('魔法数（知識）2・8・20・28・50・82・126',610,290);
+ x.fillStyle=mode===0?'#2a8a5a':'#c33';
+ x.fillText(mode===0?'2・8・20 と一致、28 から先は一致しない':'8 と 20 は出ない（対照）',610,316);
+ if(mode===0){x.fillStyle='#555';x.fillText('各層の点：1・3・6・10・15（三角数）',610,360);x.fillText('積んだ点：1・4・10・20・35（四面体数）',610,384);}
+ document.getElementById('st').textContent='段 '+shown+' / '+(KMAX+1);
+}
+function loop(){if(run){ay+=0.0006*document.getElementById('sp').value;acc++;if(acc>150){acc=0;shown=shown%(KMAX+1)+1;}}draw();requestAnimationFrame(loop);}
+loop();
+</script></div></body></html>
